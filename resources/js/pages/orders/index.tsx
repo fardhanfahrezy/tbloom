@@ -44,11 +44,9 @@ export default function OrdersIndex({ orders }: Props) {
 
                 <main className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                                Pesanan Saya
-                            </h1>
-                            <p className="mt-1 text-sm text-muted-foreground">
+                        <div className="space-y-1">
+                            <h1 className="type-page-title">Pesanan Saya</h1>
+                            <p className="text-sm leading-relaxed text-muted-foreground">
                                 Pantau status pembuatan dan pembayaran pesanan
                                 kue TBloom Anda.
                             </p>
@@ -93,7 +91,7 @@ export default function OrdersIndex({ orders }: Props) {
                                         </div>
                                         <div className="space-y-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="text-xs font-semibold text-muted-foreground">
+                                                <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                                                     {order.order_number}
                                                 </span>
                                                 <Badge variant="secondary">
@@ -103,10 +101,10 @@ export default function OrdersIndex({ orders }: Props) {
                                                     {order.payment_status_label}
                                                 </Badge>
                                             </div>
-                                            <h2 className="text-base font-semibold">
+                                            <h2 className="type-card-title">
                                                 {order.cake.name}
                                             </h2>
-                                            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                            <p className="type-meta type-numeral flex items-center gap-1.5 text-muted-foreground">
                                                 <CalendarClock className="size-3.5" />
                                                 {order.required_date} •{' '}
                                                 {order.delivery_time} •{' '}
@@ -139,7 +137,7 @@ export default function OrdersIndex({ orders }: Props) {
                     )}
                 </main>
 
-                <PublicFooter whatsappUrl="https://wa.me/" />
+                <PublicFooter />
             </div>
         </>
     );

@@ -5,6 +5,7 @@ import {
     Check,
     CheckCircle2,
     Lock,
+    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CakeImage } from '@/components/cake-image-placeholder';
@@ -14,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { cn, formatRupiah } from '@/lib/utils';
 import cakesRoutes from '@/routes/cakes';
 import orders from '@/routes/orders';
@@ -50,6 +52,7 @@ type Props = {
     };
     timeSlots: TimeSlotItem[];
     earliestDate: string;
+    earliestDateLabel?: string;
     feeConfig: {
         type: string;
         value: number;
@@ -96,11 +99,13 @@ export default function OrderCreate({
     initialSelection,
     timeSlots,
     earliestDate,
+    earliestDateLabel,
     feeConfig,
     customer,
 }: Props) {
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [stepError, setStepError] = useState<string | null>(null);
+    const [previewRetryKey, setPreviewRetryKey] = useState(0);
 
     const form = useForm<{
         cake_id: number;
@@ -136,10 +141,26 @@ export default function OrderCreate({
 
     const [preview, setPreview] = useState<PreviewResponse | null>(null);
     const [loadingPreview, setLoadingPreview] = useState(false);
+    const [previewError, setPreviewError] = useState<string | null>(null);
+    const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!form.data.uploaded_image) {
+            setImagePreviewUrl(null);
+
+            return;
+        }
+
+        const objectUrl = URL.createObjectURL(form.data.uploaded_image);
+        setImagePreviewUrl(objectUrl);
+
+        return () => URL.revokeObjectURL(objectUrl);
+    }, [form.data.uploaded_image]);
 
     useEffect(() => {
         const controller = new AbortController();
         setLoadingPreview(true);
+        setPreviewError(null);
 
         fetch(orders.preview().url, {
             method: 'POST',
@@ -159,14 +180,24 @@ export default function OrderCreate({
                 payment_method: form.data.payment_method,
             }),
         })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data: PreviewResponse | null) => {
-                if (data) {
-                    setPreview(data);
+            .then((res) => {
+                if (!res.ok) {
+                    throw new Error('Preview request failed');
                 }
+
+                return res.json() as Promise<PreviewResponse>;
             })
-            .catch(() => {
-                // Aborted on unmount or next state change.
+            .then((data) => {
+                setPreview(data);
+            })
+            .catch((err: unknown) => {
+                if (err instanceof DOMException && err.name === 'AbortError') {
+                    return;
+                }
+
+                setPreviewError(
+                    'Gagal memeriksa kapasitas & rincian harga. Periksa koneksi Anda.',
+                );
             })
             .finally(() => {
                 if (!controller.signal.aborted) {
@@ -183,6 +214,7 @@ export default function OrderCreate({
         form.data.filling_id,
         form.data.fulfillment_method,
         form.data.payment_method,
+        previewRetryKey,
     ]);
 
     const selectedSize = cake.sizes.find((s) => s.id === form.data.size_id);
@@ -218,7 +250,23 @@ export default function OrderCreate({
             return;
         }
 
-        if (preview && !preview.date.available) {
+        if (loadingPreview) {
+            setStepError(
+                'Sedang memeriksa ketersediaan tanggal. Tunggu sebentar sebelum melanjutkan.',
+            );
+
+            return;
+        }
+
+        if (previewError || !preview) {
+            setStepError(
+                'Gagal memastikan ketersediaan tanggal. Tekan Coba Lagi pada kolom tanggal.',
+            );
+
+            return;
+        }
+
+        if (!preview.date.available) {
             setStepError(
                 preview.date.message ??
                     'Tanggal yang dipilih belum memenuhi syarat atau kapasitas penuh.',
@@ -233,8 +281,12 @@ export default function OrderCreate({
             return;
         }
 
-        if (!form.data.recipient_age || Number(form.data.recipient_age) < 1) {
-            setStepError('Umur penerima wajib diisi dengan benar.');
+        if (
+            form.data.recipient_age !== '' &&
+            (Number(form.data.recipient_age) < 1 ||
+                Number(form.data.recipient_age) > 150)
+        ) {
+            setStepError('Umur penerima harus antara 1 sampai 150 tahun.');
 
             return;
         }
@@ -288,9 +340,44 @@ export default function OrderCreate({
 
         form.post(orders.store().url, {
             forceFormData: true,
-            onError: () => {
+            onError: (errors) => {
+                const step1Keys = [
+                    'required_date',
+                    'size_id',
+                    'flavor_id',
+                    'filling_id',
+                    'recipient_name',
+                    'recipient_age',
+                    'cake_message',
+                    'uploaded_image',
+                    'special_notes',
+                ];
+                const step2Keys = [
+                    'fulfillment_method',
+                    'delivery_address',
+                    'delivery_time',
+                ];
+
+                if (step1Keys.some((key) => key in errors)) {
+                    setStep(1);
+                    setStepError(
+                        'Beberapa detail pesanan di Tahap 1 perlu diperbaiki.',
+                    );
+
+                    return;
+                }
+
+                if (step2Keys.some((key) => key in errors)) {
+                    setStep(2);
+                    setStepError(
+                        'Detail pengambilan atau pengiriman di Tahap 2 perlu diperbaiki.',
+                    );
+
+                    return;
+                }
+
                 setStepError(
-                    'Periksa kembali detail pesanan Anda sebelum mengirim.',
+                    'Periksa kembali metode pembayaran dan detail pesanan Anda.',
                 );
             },
         });
@@ -312,11 +399,15 @@ export default function OrderCreate({
                             </Link>
                         </Button>
 
-                        <span className="text-xs font-medium text-muted-foreground">
+                        <span className="type-meta type-numeral text-muted-foreground">
                             Pemesan: <strong>{customer.name}</strong> (
                             {customer.phone ?? 'WhatsApp Terverifikasi'})
                         </span>
                     </div>
+
+                    <h1 className="type-page-title mb-5">
+                        Pesan Kue: {cake.name}
+                    </h1>
 
                     <nav
                         aria-label="Tahapan pemesanan"
@@ -325,22 +416,11 @@ export default function OrderCreate({
                         {steps.map((item) => {
                             const active = step === item.id;
                             const done = step > item.id;
-
-                            return (
-                                <div
-                                    key={item.id}
-                                    className={cn(
-                                        'flex items-center gap-3 rounded-xl border p-4 transition-colors',
-                                        active
-                                            ? 'border-primary bg-card shadow-sm'
-                                            : done
-                                              ? 'border-border bg-secondary/70'
-                                              : 'border-border/70 bg-card/60 opacity-75',
-                                    )}
-                                >
+                            const content = (
+                                <>
                                     <span
                                         className={cn(
-                                            'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                                            'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
                                             active || done
                                                 ? 'bg-primary text-primary-foreground'
                                                 : 'bg-muted text-muted-foreground',
@@ -360,10 +440,57 @@ export default function OrderCreate({
                                             {item.label}
                                         </p>
                                     </div>
+                                </>
+                            );
+
+                            if (done) {
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setStepError(null);
+                                            setStep(item.id);
+                                        }}
+                                        className="flex items-center gap-3 rounded-xl border border-border bg-secondary/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-secondary"
+                                    >
+                                        {content}
+                                    </button>
+                                );
+                            }
+
+                            return (
+                                <div
+                                    key={item.id}
+                                    aria-current={active ? 'step' : undefined}
+                                    className={cn(
+                                        'flex items-center gap-3 rounded-xl border p-4 transition-colors',
+                                        active
+                                            ? 'border-primary bg-card shadow-xs'
+                                            : 'border-border/70 bg-card/60 opacity-75',
+                                    )}
+                                >
+                                    {content}
                                 </div>
                             );
                         })}
                     </nav>
+
+                    <div className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-xs lg:hidden">
+                        <div className="min-w-0">
+                            <p className="type-meta truncate text-muted-foreground">
+                                {cake.name}
+                            </p>
+                            <p className="type-meta text-muted-foreground">
+                                {loadingPreview
+                                    ? 'Menghitung total...'
+                                    : 'Estimasi Total'}
+                            </p>
+                        </div>
+                        <span className="type-numeral text-lg font-bold text-primary">
+                            {formatRupiah(pricing.total_price)}
+                        </span>
+                    </div>
 
                     <div className="grid gap-8 lg:grid-cols-3">
                         <form
@@ -382,14 +509,17 @@ export default function OrderCreate({
 
                             {step === 1 && (
                                 <div className="space-y-6">
-                                    <div>
-                                        <h1 className="text-xl font-bold">
+                                    <div className="space-y-1">
+                                        <h2 className="type-section-title">
                                             Tahap 1: Detail Pesanan
-                                        </h1>
-                                        <p className="text-sm text-muted-foreground">
+                                        </h2>
+                                        <p className="type-numeral text-sm leading-relaxed text-muted-foreground">
                                             Tentukan tanggal dibutuhkan (min. H-
-                                            {cake.minimum_order_days} WIB) dan
-                                            personalisasi kue Anda.
+                                            {cake.minimum_order_days} WIB
+                                            {earliestDateLabel
+                                                ? `, paling cepat ${earliestDateLabel}`
+                                                : ''}
+                                            ) dan personalisasi kue Anda.
                                         </p>
                                     </div>
 
@@ -401,6 +531,14 @@ export default function OrderCreate({
                                             id="required_date"
                                             type="date"
                                             min={earliestDate}
+                                            aria-invalid={Boolean(
+                                                form.errors.required_date,
+                                            )}
+                                            aria-describedby={
+                                                form.errors.required_date
+                                                    ? 'required_date-error'
+                                                    : undefined
+                                            }
                                             value={form.data.required_date}
                                             onChange={(e) =>
                                                 form.setData(
@@ -410,29 +548,65 @@ export default function OrderCreate({
                                             }
                                         />
                                         <InputError
+                                            id="required_date-error"
                                             message={form.errors.required_date}
                                         />
-                                        {preview?.date.message && (
-                                            <p
-                                                className={cn(
-                                                    'flex items-center gap-1.5 text-xs font-medium',
-                                                    preview.date.available
-                                                        ? 'text-primary'
-                                                        : 'text-destructive',
-                                                )}
-                                            >
-                                                {preview.date.available ? (
-                                                    <CheckCircle2 className="size-3.5" />
-                                                ) : (
-                                                    <AlertCircle className="size-3.5" />
-                                                )}
-                                                <span>
-                                                    {loadingPreview
-                                                        ? 'Memeriksa ketersediaan...'
-                                                        : preview.date.message}
-                                                </span>
+                                        {loadingPreview && (
+                                            <p className="type-meta text-muted-foreground">
+                                                Memeriksa ketersediaan tanggal
+                                                &amp; menghitung harga...
                                             </p>
                                         )}
+                                        {!loadingPreview && previewError && (
+                                            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-destructive">
+                                                <span className="flex items-center gap-1.5">
+                                                    <AlertCircle
+                                                        aria-hidden="true"
+                                                        className="size-3.5"
+                                                    />
+                                                    <span>{previewError}</span>
+                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        setPreviewRetryKey(
+                                                            (prev) => prev + 1,
+                                                        )
+                                                    }
+                                                >
+                                                    Coba Lagi
+                                                </Button>
+                                            </div>
+                                        )}
+                                        {!loadingPreview &&
+                                            !previewError &&
+                                            preview?.date.message && (
+                                                <p
+                                                    className={cn(
+                                                        'flex items-center gap-1.5 text-xs font-medium',
+                                                        preview.date.available
+                                                            ? 'text-primary'
+                                                            : 'text-destructive',
+                                                    )}
+                                                >
+                                                    {preview.date.available ? (
+                                                        <CheckCircle2
+                                                            aria-hidden="true"
+                                                            className="size-3.5"
+                                                        />
+                                                    ) : (
+                                                        <AlertCircle
+                                                            aria-hidden="true"
+                                                            className="size-3.5"
+                                                        />
+                                                    )}
+                                                    <span>
+                                                        {preview.date.message}
+                                                    </span>
+                                                </p>
+                                            )}
                                     </div>
 
                                     {cake.sizes.length > 0 && (
@@ -444,6 +618,7 @@ export default function OrderCreate({
                                                         key={size.id}
                                                         type="button"
                                                         size="sm"
+                                                        className="type-numeral"
                                                         variant={
                                                             form.data
                                                                 .size_id ===
@@ -480,6 +655,7 @@ export default function OrderCreate({
                                                         key={flavor.id}
                                                         type="button"
                                                         size="sm"
+                                                        className="type-numeral"
                                                         variant={
                                                             form.data
                                                                 .flavor_id ===
@@ -517,6 +693,7 @@ export default function OrderCreate({
                                                             key={filling.id}
                                                             type="button"
                                                             size="sm"
+                                                            className="type-numeral"
                                                             variant={
                                                                 form.data
                                                                     .filling_id ===
@@ -552,6 +729,14 @@ export default function OrderCreate({
                                             </Label>
                                             <Input
                                                 id="recipient_name"
+                                                aria-invalid={Boolean(
+                                                    form.errors.recipient_name,
+                                                )}
+                                                aria-describedby={
+                                                    form.errors.recipient_name
+                                                        ? 'recipient_name-error'
+                                                        : undefined
+                                                }
                                                 value={form.data.recipient_name}
                                                 onChange={(e) =>
                                                     form.setData(
@@ -562,6 +747,7 @@ export default function OrderCreate({
                                                 placeholder="Contoh: Nadira Putri"
                                             />
                                             <InputError
+                                                id="recipient_name-error"
                                                 message={
                                                     form.errors.recipient_name
                                                 }
@@ -570,13 +756,21 @@ export default function OrderCreate({
 
                                         <div className="space-y-2">
                                             <Label htmlFor="recipient_age">
-                                                Umur Penerima (Tahun)
+                                                Umur Penerima (Opsional)
                                             </Label>
                                             <Input
                                                 id="recipient_age"
                                                 type="number"
                                                 min={1}
                                                 max={150}
+                                                aria-invalid={Boolean(
+                                                    form.errors.recipient_age,
+                                                )}
+                                                aria-describedby={
+                                                    form.errors.recipient_age
+                                                        ? 'recipient_age-error'
+                                                        : undefined
+                                                }
                                                 value={form.data.recipient_age}
                                                 onChange={(e) =>
                                                     form.setData(
@@ -584,9 +778,10 @@ export default function OrderCreate({
                                                         e.target.value,
                                                     )
                                                 }
-                                                placeholder="Contoh: 23"
+                                                placeholder="Kosongkan jika bukan acara ulang tahun"
                                             />
                                             <InputError
+                                                id="recipient_age-error"
                                                 message={
                                                     form.errors.recipient_age
                                                 }
@@ -622,7 +817,7 @@ export default function OrderCreate({
                                             <Input
                                                 id="uploaded_image"
                                                 type="file"
-                                                accept="image/*"
+                                                accept="image/jpeg,image/png,image/webp"
                                                 onChange={(e) =>
                                                     form.setData(
                                                         'uploaded_image',
@@ -631,6 +826,46 @@ export default function OrderCreate({
                                                     )
                                                 }
                                             />
+                                            <p className="text-xs text-muted-foreground">
+                                                Format JPG, PNG, atau WebP
+                                                dengan ukuran maksimal 2 MB.
+                                            </p>
+                                            {imagePreviewUrl && (
+                                                <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-2.5">
+                                                    <img
+                                                        src={imagePreviewUrl}
+                                                        alt="Pratinjau foto referensi"
+                                                        className="size-14 rounded-md object-cover"
+                                                    />
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate text-xs font-medium">
+                                                            {
+                                                                form.data
+                                                                    .uploaded_image
+                                                                    ?.name
+                                                            }
+                                                        </p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            Siap diunggah
+                                                            bersama pesanan
+                                                        </p>
+                                                    </div>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        aria-label="Hapus foto referensi"
+                                                        onClick={() =>
+                                                            form.setData(
+                                                                'uploaded_image',
+                                                                null,
+                                                            )
+                                                        }
+                                                    >
+                                                        <X className="size-4" />
+                                                    </Button>
+                                                </div>
+                                            )}
                                             <InputError
                                                 message={
                                                     form.errors.uploaded_image
@@ -643,7 +878,7 @@ export default function OrderCreate({
                                         <Label htmlFor="special_notes">
                                             Catatan Khusus (Opsional)
                                         </Label>
-                                        <textarea
+                                        <Textarea
                                             id="special_notes"
                                             rows={3}
                                             value={form.data.special_notes}
@@ -654,7 +889,6 @@ export default function OrderCreate({
                                                 )
                                             }
                                             placeholder="Tuliskan permintaan warna pita/tulisan, lilin, atau catatan lain (persetujuan di tangan penjual)."
-                                            className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                         />
                                         <InputError
                                             message={form.errors.special_notes}
@@ -675,14 +909,14 @@ export default function OrderCreate({
 
                             {step === 2 && (
                                 <div className="space-y-6">
-                                    <div>
-                                        <h1 className="text-xl font-bold">
+                                    <div className="space-y-1">
+                                        <h2 className="type-section-title">
                                             Tahap 2: Pengambilan / Pengiriman
-                                        </h1>
-                                        <p className="text-sm text-muted-foreground">
+                                        </h2>
+                                        <p className="text-sm leading-relaxed text-muted-foreground">
                                             Pilih cara penerimaan kue dan slot
                                             jam pada tanggal{' '}
-                                            <strong>
+                                            <strong className="type-numeral">
                                                 {form.data.required_date}
                                             </strong>
                                             .
@@ -692,6 +926,10 @@ export default function OrderCreate({
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <button
                                             type="button"
+                                            aria-pressed={
+                                                form.data.fulfillment_method ===
+                                                'pickup'
+                                            }
                                             onClick={() =>
                                                 handleFulfillmentChange(
                                                     'pickup',
@@ -709,13 +947,20 @@ export default function OrderCreate({
                                                 Pickup (Ambil di Toko)
                                             </p>
                                             <p className="mt-1 text-xs text-muted-foreground">
-                                                Ambil langsung sesuai slot jam.
-                                                Mendukung Cash maupun Midtrans.
+                                                Ambil langsung di toko TBloom
+                                                sesuai slot jam (mendukung Cash
+                                                maupun Midtrans). Lokasi &amp;
+                                                panduan pengambilan diberikan
+                                                setelah pesanan dibuat.
                                             </p>
                                         </button>
 
                                         <button
                                             type="button"
+                                            aria-pressed={
+                                                form.data.fulfillment_method ===
+                                                'delivery'
+                                            }
                                             onClick={() =>
                                                 handleFulfillmentChange(
                                                     'delivery',
@@ -745,7 +990,7 @@ export default function OrderCreate({
                                             <Label htmlFor="delivery_address">
                                                 Alamat Pengiriman Lengkap
                                             </Label>
-                                            <textarea
+                                            <Textarea
                                                 id="delivery_address"
                                                 rows={3}
                                                 value={
@@ -758,7 +1003,6 @@ export default function OrderCreate({
                                                     )
                                                 }
                                                 placeholder="Jalan, nomor rumah, patokan, kecamatan..."
-                                                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                             />
                                             <InputError
                                                 message={
@@ -776,6 +1020,7 @@ export default function OrderCreate({
                                                     key={slot.id}
                                                     type="button"
                                                     size="sm"
+                                                    className="type-numeral"
                                                     variant={
                                                         form.data
                                                             .delivery_time ===
@@ -824,11 +1069,11 @@ export default function OrderCreate({
 
                             {step === 3 && (
                                 <div className="space-y-6">
-                                    <div>
-                                        <h1 className="text-xl font-bold">
+                                    <div className="space-y-1">
+                                        <h2 className="type-section-title">
                                             Tahap 3: Pembayaran &amp; Konfirmasi
-                                        </h1>
-                                        <p className="text-sm text-muted-foreground">
+                                        </h2>
+                                        <p className="text-sm leading-relaxed text-muted-foreground">
                                             Pilih metode pembayaran dan periksa
                                             kembali seluruh detail pesanan Anda.
                                         </p>
@@ -837,6 +1082,10 @@ export default function OrderCreate({
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <button
                                             type="button"
+                                            aria-pressed={
+                                                form.data.payment_method ===
+                                                'cash'
+                                            }
                                             disabled={
                                                 form.data.fulfillment_method ===
                                                 'delivery'
@@ -876,6 +1125,10 @@ export default function OrderCreate({
 
                                         <button
                                             type="button"
+                                            aria-pressed={
+                                                form.data.payment_method ===
+                                                'midtrans'
+                                            }
                                             onClick={() =>
                                                 form.setData(
                                                     'payment_method',
@@ -907,23 +1160,24 @@ export default function OrderCreate({
                                         message={form.errors.payment_method}
                                     />
 
-                                    <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4 text-sm">
-                                        <h2 className="font-semibold">
+                                    <div className="space-y-3 rounded-lg bg-muted/50 p-4 text-sm">
+                                        <h3 className="type-card-title">
                                             Ringkasan Detail Pesanan
-                                        </h2>
-                                        <dl className="grid gap-2 sm:grid-cols-2">
-                                            <div>
-                                                <dt className="text-xs text-muted-foreground">
+                                        </h3>
+                                        <dl className="grid gap-3 sm:grid-cols-2">
+                                            <div className="space-y-0.5">
+                                                <dt className="type-meta text-muted-foreground">
                                                     Penerima
                                                 </dt>
-                                                <dd className="font-medium">
-                                                    {form.data.recipient_name} (
-                                                    {form.data.recipient_age}{' '}
-                                                    tahun)
+                                                <dd className="type-numeral font-medium">
+                                                    {form.data.recipient_name}
+                                                    {form.data.recipient_age
+                                                        ? ` (${form.data.recipient_age} tahun)`
+                                                        : ''}
                                                 </dd>
                                             </div>
-                                            <div>
-                                                <dt className="text-xs text-muted-foreground">
+                                            <div className="space-y-0.5">
+                                                <dt className="type-meta text-muted-foreground">
                                                     Tulisan di Kue
                                                 </dt>
                                                 <dd className="font-medium">
@@ -932,17 +1186,17 @@ export default function OrderCreate({
                                                     &rdquo;
                                                 </dd>
                                             </div>
-                                            <div>
-                                                <dt className="text-xs text-muted-foreground">
+                                            <div className="space-y-0.5">
+                                                <dt className="type-meta text-muted-foreground">
                                                     Tanggal &amp; Jam
                                                 </dt>
-                                                <dd className="font-medium">
+                                                <dd className="type-numeral font-medium">
                                                     {form.data.required_date} •{' '}
                                                     {form.data.delivery_time}
                                                 </dd>
                                             </div>
-                                            <div>
-                                                <dt className="text-xs text-muted-foreground">
+                                            <div className="space-y-0.5">
+                                                <dt className="type-meta text-muted-foreground">
                                                     Metode Penerimaan
                                                 </dt>
                                                 <dd className="font-medium">
@@ -1054,9 +1308,16 @@ export default function OrderCreate({
                             </div>
 
                             <div className="flex items-baseline justify-between border-t border-border pt-4">
-                                <span className="font-semibold">
-                                    Total Pembayaran
-                                </span>
+                                <div>
+                                    <span className="font-semibold">
+                                        Total Pembayaran
+                                    </span>
+                                    {loadingPreview && (
+                                        <span className="type-meta block text-muted-foreground">
+                                            Memperbarui hitungan...
+                                        </span>
+                                    )}
+                                </div>
                                 <span className="text-xl font-bold text-primary tabular-nums">
                                     {formatRupiah(pricing.total_price)}
                                 </span>
@@ -1065,7 +1326,7 @@ export default function OrderCreate({
                     </div>
                 </main>
 
-                <PublicFooter whatsappUrl="https://wa.me/" />
+                <PublicFooter />
             </div>
         </>
     );

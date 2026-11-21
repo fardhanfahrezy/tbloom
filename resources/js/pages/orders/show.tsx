@@ -1,5 +1,5 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, CreditCard } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ArrowLeft, CreditCard, MessageCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CakeImage } from '@/components/cake-image-placeholder';
 import { FlashBanner } from '@/components/flash-banner';
@@ -45,7 +45,7 @@ type Props = {
         fulfillment_label: string;
         delivery_address: string | null;
         recipient_name: string;
-        recipient_age: number;
+        recipient_age: number | null;
         cake_message: string;
         special_notes: string | null;
         uploaded_image_url: string | null;
@@ -79,7 +79,9 @@ type Props = {
 };
 
 export default function OrderShow({ order, midtrans }: Props) {
+    const { whatsappUrl } = usePage().props;
     const [snapReady, setSnapReady] = useState(false);
+    const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
 
     useEffect(() => {
         if (!order.snap_token || !midtrans.clientKey) {
@@ -111,9 +113,19 @@ export default function OrderShow({ order, midtrans }: Props) {
             return;
         }
 
+        setPaymentNotice(null);
+
         window.snap.pay(order.snap_token, {
             onSuccess: () => router.reload(),
             onPending: () => router.reload(),
+            onError: () =>
+                setPaymentNotice(
+                    'Pembayaran belum berhasil diproses. Silakan coba lagi atau hubungi kami via WhatsApp.',
+                ),
+            onClose: () =>
+                setPaymentNotice(
+                    'Jendela pembayaran ditutup sebelum selesai. Anda dapat menekan Bayar Sekarang kapan saja.',
+                ),
         });
     };
 
@@ -154,15 +166,15 @@ export default function OrderShow({ order, midtrans }: Props) {
                         <div className="space-y-6 lg:col-span-2">
                             <section className="rounded-xl border border-border bg-card p-6 shadow-sm">
                                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-                                    <div>
-                                        <p className="text-xs font-medium text-muted-foreground">
+                                    <div className="space-y-0.5">
+                                        <p className="type-meta text-muted-foreground">
                                             Nomor Pesanan
                                         </p>
-                                        <h1 className="text-xl font-bold">
+                                        <h1 className="type-page-title type-numeral">
                                             {order.order_number}
                                         </h1>
                                     </div>
-                                    <span className="text-xs text-muted-foreground">
+                                    <span className="type-meta type-numeral text-muted-foreground">
                                         Dipesan pada {order.order_date}
                                     </span>
                                 </div>
@@ -175,7 +187,7 @@ export default function OrderShow({ order, midtrans }: Props) {
                                         />
                                     </div>
                                     <div>
-                                        <h2 className="text-lg font-semibold">
+                                        <h2 className="type-card-title">
                                             {order.cake.name}
                                         </h2>
                                         <p className="text-sm text-muted-foreground">
@@ -191,17 +203,17 @@ export default function OrderShow({ order, midtrans }: Props) {
                                 </div>
 
                                 <dl className="mt-6 grid gap-4 border-t border-border pt-5 text-sm sm:grid-cols-2">
-                                    <div>
-                                        <dt className="text-xs text-muted-foreground">
+                                    <div className="space-y-1">
+                                        <dt className="type-meta text-muted-foreground">
                                             Tanggal &amp; Jam Dibutuhkan
                                         </dt>
-                                        <dd className="font-medium">
+                                        <dd className="type-numeral font-medium">
                                             {order.required_date} •{' '}
                                             {order.delivery_time}
                                         </dd>
                                     </div>
-                                    <div>
-                                        <dt className="text-xs text-muted-foreground">
+                                    <div className="space-y-1">
+                                        <dt className="type-meta text-muted-foreground">
                                             Metode Penerimaan
                                         </dt>
                                         <dd className="font-medium">
@@ -209,26 +221,28 @@ export default function OrderShow({ order, midtrans }: Props) {
                                         </dd>
                                     </div>
                                     {order.delivery_address && (
-                                        <div className="sm:col-span-2">
-                                            <dt className="text-xs text-muted-foreground">
+                                        <div className="space-y-1 sm:col-span-2">
+                                            <dt className="type-meta text-muted-foreground">
                                                 Alamat Pengiriman
                                             </dt>
-                                            <dd className="font-medium">
+                                            <dd className="max-w-[65ch] leading-relaxed font-medium">
                                                 {order.delivery_address}
                                             </dd>
                                         </div>
                                     )}
-                                    <div>
-                                        <dt className="text-xs text-muted-foreground">
+                                    <div className="space-y-1">
+                                        <dt className="type-meta text-muted-foreground">
                                             Penerima
                                         </dt>
-                                        <dd className="font-medium">
-                                            {order.recipient_name} (
-                                            {order.recipient_age} tahun)
+                                        <dd className="type-numeral font-medium">
+                                            {order.recipient_name}
+                                            {order.recipient_age
+                                                ? ` (${order.recipient_age} tahun)`
+                                                : ''}
                                         </dd>
                                     </div>
-                                    <div>
-                                        <dt className="text-xs text-muted-foreground">
+                                    <div className="space-y-1">
+                                        <dt className="type-meta text-muted-foreground">
                                             Tulisan di Kue
                                         </dt>
                                         <dd className="font-medium">
@@ -236,11 +250,11 @@ export default function OrderShow({ order, midtrans }: Props) {
                                         </dd>
                                     </div>
                                     {order.special_notes && (
-                                        <div className="sm:col-span-2">
-                                            <dt className="text-xs text-muted-foreground">
+                                        <div className="space-y-1 sm:col-span-2">
+                                            <dt className="type-meta text-muted-foreground">
                                                 Catatan Khusus
                                             </dt>
-                                            <dd className="font-medium">
+                                            <dd className="max-w-[65ch] leading-relaxed font-medium">
                                                 {order.special_notes}
                                             </dd>
                                         </div>
@@ -262,26 +276,26 @@ export default function OrderShow({ order, midtrans }: Props) {
                             </section>
 
                             <section className="rounded-xl border border-border bg-card p-6 shadow-sm">
-                                <h2 className="text-base font-semibold">
+                                <h2 className="type-card-title">
                                     Riwayat Status Pesanan
                                 </h2>
-                                <div className="mt-4 divide-y divide-border rounded-lg border border-border">
+                                <div className="mt-4 divide-y divide-border border-t border-border">
                                     {order.histories.map((history) => (
                                         <div
                                             key={history.id}
-                                            className="flex flex-wrap items-start justify-between gap-2 px-4 py-3 text-sm"
+                                            className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm"
                                         >
                                             <div>
                                                 <p className="font-semibold">
                                                     {history.to_status_label}
                                                 </p>
                                                 {history.notes && (
-                                                    <p className="text-xs text-muted-foreground">
+                                                    <p className="type-meta mt-0.5 text-muted-foreground">
                                                         {history.notes}
                                                     </p>
                                                 )}
                                             </div>
-                                            <span className="text-xs text-muted-foreground">
+                                            <span className="type-meta type-numeral text-muted-foreground">
                                                 {history.created_at}
                                             </span>
                                         </div>
@@ -291,7 +305,7 @@ export default function OrderShow({ order, midtrans }: Props) {
                         </div>
 
                         <aside className="h-fit space-y-5 rounded-xl border border-border bg-card p-6 shadow-sm">
-                            <h2 className="text-base font-semibold">
+                            <h2 className="type-card-title">
                                 Rincian Pembayaran
                             </h2>
 
@@ -366,6 +380,15 @@ export default function OrderShow({ order, midtrans }: Props) {
                                 </span>
                             </div>
 
+                            {paymentNotice && (
+                                <p
+                                    role="alert"
+                                    className="rounded-lg border border-border bg-secondary p-3 text-xs font-medium text-secondary-foreground"
+                                >
+                                    {paymentNotice}
+                                </p>
+                            )}
+
                             {showMidtransPayButton && (
                                 <div className="space-y-2 pt-2">
                                     {order.snap_token ? (
@@ -376,35 +399,87 @@ export default function OrderShow({ order, midtrans }: Props) {
                                             disabled={!snapReady}
                                             onClick={handlePayNow}
                                         >
-                                            <CreditCard className="mr-2 size-4" />
+                                            <CreditCard
+                                                aria-hidden="true"
+                                                className="mr-2 size-4"
+                                            />
                                             {snapReady
                                                 ? 'Bayar Sekarang (Midtrans)'
                                                 : 'Memuat Pembayaran...'}
                                         </Button>
                                     ) : (
-                                        <p className="rounded-lg border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
-                                            Token Midtrans belum tersedia.
-                                            Pastikan kunci Sandbox/Production
-                                            Midtrans sudah dikonfigurasi di
-                                            server.
-                                        </p>
+                                        <div className="space-y-3 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+                                            <p>
+                                                Pembayaran online belum dapat
+                                                dimuat saat ini. Muat ulang
+                                                halaman beberapa saat lagi atau
+                                                konfirmasi langsung ke tim
+                                                TBloom via WhatsApp.
+                                            </p>
+                                            <Button
+                                                asChild
+                                                size="sm"
+                                                variant="outline"
+                                                className="w-full"
+                                            >
+                                                <a
+                                                    href={whatsappUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                >
+                                                    <MessageCircle
+                                                        aria-hidden="true"
+                                                        className="mr-1.5 size-3.5"
+                                                    />
+                                                    Bantuan Pembayaran WhatsApp
+                                                </a>
+                                            </Button>
+                                        </div>
                                     )}
                                 </div>
                             )}
 
                             {order.payment_method === 'cash' &&
                                 order.payment_status !== 'paid' && (
-                                    <p className="rounded-lg border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
-                                        Silakan lakukan pembayaran tunai (Cash)
-                                        di toko saat mengambil pesanan pada{' '}
-                                        <strong>{order.required_date}</strong>.
-                                    </p>
+                                    <div className="space-y-3 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+                                        <p>
+                                            Silakan lakukan pembayaran tunai
+                                            (Cash) langsung di toko saat
+                                            mengambil pesanan pada{' '}
+                                            <strong className="type-numeral">
+                                                {order.required_date}
+                                            </strong>{' '}
+                                            (slot{' '}
+                                            <strong className="type-numeral">
+                                                {order.delivery_time}
+                                            </strong>
+                                            ).
+                                        </p>
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            variant="outline"
+                                            className="w-full"
+                                        >
+                                            <a
+                                                href={whatsappUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                <MessageCircle
+                                                    aria-hidden="true"
+                                                    className="mr-1.5 size-3.5"
+                                                />
+                                                Tanya Alamat &amp; Rute Toko
+                                            </a>
+                                        </Button>
+                                    </div>
                                 )}
                         </aside>
                     </div>
                 </main>
 
-                <PublicFooter whatsappUrl="https://wa.me/" />
+                <PublicFooter />
             </div>
         </>
     );

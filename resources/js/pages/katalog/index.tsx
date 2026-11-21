@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { MessageCircle, Search } from 'lucide-react';
+import { MessageCircle, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { CakeCard } from '@/components/cake-card';
 import type { CakeCardItem } from '@/components/cake-card';
@@ -55,11 +55,11 @@ export default function KatalogIndex({
 
                 <main className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
                     <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-sm md:flex-row md:items-center md:justify-between">
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                        <div className="space-y-1">
+                            <h1 className="type-page-title">
                                 Katalog Kue TBloom
                             </h1>
-                            <p className="mt-1 text-sm text-muted-foreground">
+                            <p className="type-numeral text-sm leading-relaxed text-muted-foreground">
                                 Menampilkan {cakes.length} pilihan kue yang
                                 tersedia untuk dipesan.
                             </p>
@@ -73,16 +73,40 @@ export default function KatalogIndex({
                             className="flex w-full gap-2 md:w-80"
                         >
                             <div className="relative flex-1">
-                                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                <Search
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                />
                                 <Input
                                     type="search"
+                                    aria-label="Cari nama kue"
                                     value={searchQuery}
                                     onChange={(event) =>
                                         setSearchQuery(event.target.value)
                                     }
                                     placeholder="Cari nama kue..."
-                                    className="pl-9"
+                                    className={
+                                        searchQuery !== ''
+                                            ? 'pr-9 pl-9'
+                                            : 'pl-9'
+                                    }
                                 />
+                                {searchQuery !== '' && (
+                                    <button
+                                        type="button"
+                                        aria-label="Hapus pencarian"
+                                        onClick={() => {
+                                            setSearchQuery('');
+                                            applyFilter(filters.category, '');
+                                        }}
+                                        className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground"
+                                    >
+                                        <X
+                                            aria-hidden="true"
+                                            className="size-3.5"
+                                        />
+                                    </button>
+                                )}
                             </div>
                             <Button type="submit" variant="secondary">
                                 Cari

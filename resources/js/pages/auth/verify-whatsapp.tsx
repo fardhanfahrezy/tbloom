@@ -55,7 +55,10 @@ export default function VerifyWhatsApp({ phone, status }: Props) {
                 </div>
 
                 {status === 'otp-sent' && (
-                    <div className="text-center text-sm font-medium text-green-700 dark:text-green-400">
+                    <div
+                        role="status"
+                        className="rounded-lg bg-secondary px-3 py-2 text-center text-sm font-medium text-secondary-foreground"
+                    >
                         Kode OTP baru telah dikirim ke WhatsApp Anda.
                     </div>
                 )}

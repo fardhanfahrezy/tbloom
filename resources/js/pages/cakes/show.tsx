@@ -41,10 +41,15 @@ type Props = {
         flavors: CakeOptionItem[];
         fillings: CakeOptionItem[];
     };
+    earliestDateLabel?: string;
     whatsappUrl: string;
 };
 
-export default function CakeShow({ cake, whatsappUrl }: Props) {
+export default function CakeShow({
+    cake,
+    earliestDateLabel,
+    whatsappUrl,
+}: Props) {
     const { auth } = usePage().props;
     const isStaff = auth.user?.role === 'admin' || auth.user?.role === 'owner';
     const [selectedSizeId, setSelectedSizeId] = useState<number | null>(
@@ -96,26 +101,40 @@ export default function CakeShow({ cake, whatsappUrl }: Props) {
 
                             <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-2">
                                 <div className="flex items-center gap-2.5">
-                                    <Clock className="size-4 shrink-0 text-primary" />
+                                    <Clock
+                                        aria-hidden="true"
+                                        className="size-4 shrink-0 text-primary"
+                                    />
                                     <span>
                                         Estimasi pembuatan:{' '}
-                                        <strong>
+                                        <strong className="type-numeral font-semibold">
                                             {cake.production_days} hari
                                         </strong>
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-2.5">
-                                    <CalendarClock className="size-4 shrink-0 text-primary" />
+                                    <CalendarClock
+                                        aria-hidden="true"
+                                        className="size-4 shrink-0 text-primary"
+                                    />
                                     <span>
                                         Pesan minimal:{' '}
-                                        <strong>
+                                        <strong className="type-numeral font-semibold">
                                             H-{cake.minimum_order_days}
                                         </strong>
+                                        {earliestDateLabel && (
+                                            <span className="type-meta type-numeral block text-muted-foreground">
+                                                Paling cepat {earliestDateLabel}
+                                            </span>
+                                        )}
                                     </span>
                                 </div>
                                 {cake.allow_image_upload && (
                                     <div className="flex items-center gap-2.5 sm:col-span-2">
-                                        <ImagePlus className="size-4 shrink-0 text-primary" />
+                                        <ImagePlus
+                                            aria-hidden="true"
+                                            className="size-4 shrink-0 text-primary"
+                                        />
                                         <span>
                                             Mendukung unggah foto referensi saat
                                             pemesanan.
@@ -132,20 +151,20 @@ export default function CakeShow({ cake, whatsappUrl }: Props) {
                                 </Badge>
                             )}
 
-                            <h1 className="mt-3 text-2xl leading-[1.2] font-bold tracking-[-0.02em] sm:text-3xl">
+                            <h1 className="type-page-title mt-3">
                                 {cake.name}
                             </h1>
 
-                            <p className="mt-2 text-2xl font-bold text-primary tabular-nums">
+                            <p className="type-numeral mt-2 text-2xl font-bold tracking-[-0.02em] text-primary">
                                 {formatRupiah(estimatedTotal)}
                             </p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="type-meta type-numeral mt-0.5 text-muted-foreground">
                                 Harga dasar {formatRupiah(cake.base_price)}{' '}
                                 termasuk pilihan opsi yang dipilih di bawah.
                             </p>
 
                             {cake.description && (
-                                <p className="mt-4 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
+                                <p className="mt-4 max-w-[65ch] text-sm leading-[1.65] text-muted-foreground">
                                     {cake.description}
                                 </p>
                             )}
@@ -162,6 +181,11 @@ export default function CakeShow({ cake, whatsappUrl }: Props) {
                                                     key={size.id}
                                                     type="button"
                                                     size="sm"
+                                                    className="type-numeral"
+                                                    aria-pressed={
+                                                        selectedSizeId ===
+                                                        size.id
+                                                    }
                                                     variant={
                                                         selectedSizeId ===
                                                         size.id
@@ -195,6 +219,11 @@ export default function CakeShow({ cake, whatsappUrl }: Props) {
                                                     key={flavor.id}
                                                     type="button"
                                                     size="sm"
+                                                    className="type-numeral"
+                                                    aria-pressed={
+                                                        selectedFlavorId ===
+                                                        flavor.id
+                                                    }
                                                     variant={
                                                         selectedFlavorId ===
                                                         flavor.id
@@ -228,6 +257,11 @@ export default function CakeShow({ cake, whatsappUrl }: Props) {
                                                     key={filling.id}
                                                     type="button"
                                                     size="sm"
+                                                    className="type-numeral"
+                                                    aria-pressed={
+                                                        selectedFillingId ===
+                                                        filling.id
+                                                    }
                                                     variant={
                                                         selectedFillingId ===
                                                         filling.id
@@ -309,10 +343,20 @@ export default function CakeShow({ cake, whatsappUrl }: Props) {
                                         target="_blank"
                                         rel="noopener noreferrer"
                                     >
-                                        <MessageCircle className="mr-2 size-4" />
+                                        <MessageCircle
+                                            aria-hidden="true"
+                                            className="mr-2 size-4"
+                                        />
                                         Konsultasi / Pesan Custom via WhatsApp
                                     </a>
                                 </Button>
+                                {!auth.user && (
+                                    <p className="type-meta text-center text-muted-foreground">
+                                        Anda akan diminta masuk atau mendaftar
+                                        dengan verifikasi WhatsApp sebelum
+                                        mengirim pesanan.
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>

@@ -14,7 +14,10 @@ export default function ForgotPassword({ status }: { status?: string }) {
             <Head title="Lupa Kata Sandi" />
 
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">
+                <div
+                    role="status"
+                    className="mb-4 rounded-lg bg-secondary px-3 py-2 text-center text-sm font-medium text-secondary-foreground"
+                >
                     {status}
                 </div>
             )}

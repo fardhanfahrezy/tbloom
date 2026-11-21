@@ -102,7 +102,10 @@ export default function Profile({
 
                                         {status ===
                                             'verification-link-sent' && (
-                                            <div className="mt-2 text-sm font-medium text-green-600">
+                                            <div
+                                                role="status"
+                                                className="mt-2 rounded-lg bg-secondary px-3 py-2 text-sm font-medium text-secondary-foreground"
+                                            >
                                                 A new verification link has been
                                                 sent to your email address.
                                             </div>
