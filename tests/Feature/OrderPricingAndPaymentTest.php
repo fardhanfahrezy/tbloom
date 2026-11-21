@@ -236,3 +236,31 @@ test('admin can update order status and rejecting order releases capacity', func
     expect($order->fresh()->order_status)->toBe(OrderStatus::Rejected)
         ->and(DailyCapacity::query()->whereDate('production_date', $targetDate)->value('used_capacity'))->toBe(0);
 });
+
+test('recipient age is optional for non-birthday orders and cake with orders cannot be deleted', function () {
+    $admin = User::factory()->admin()->create();
+    $customer = User::factory()->create();
+    $cake = Cake::factory()->create(['minimum_order_days' => 1]);
+    $slot = PickupDeliveryTimeSlot::factory()->create(['label' => '10:00 - 12:00']);
+    $targetDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'required_date' => $targetDate,
+        'recipient_name' => 'Tim Divisi Produk',
+        'recipient_age' => null,
+        'cake_message' => 'Happy Anniversary 5th',
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'cash',
+    ])->assertRedirect();
+
+    $order = Order::query()->firstOrFail();
+    expect($order->recipient_age)->toBeNull();
+
+    $this->actingAs($admin)
+        ->delete(route('admin.cakes.destroy', $cake))
+        ->assertSessionHas('error');
+
+    expect($cake->fresh())->not->toBeNull();
+});

@@ -4,6 +4,7 @@ use App\Models\Cake;
 use App\Models\Category;
 use App\Models\DailyVisitStat;
 use App\Models\Size;
+use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('editorial landing page renders up to 4 featured active cakes and records daily visit', function () {
@@ -84,4 +85,52 @@ test('public cake detail shows active options and returns 404 for inactive cake'
 
     $inactiveCake = Cake::factory()->create(['category_id' => $category->id, 'is_active' => false]);
     $this->get(route('cakes.show', $inactiveCake->slug))->assertNotFound();
+});
+
+test('admin and owner are redirected from public catalog to their sidebar catalogs', function () {
+    $category = Category::factory()->create(['is_active' => true]);
+    $cake = Cake::factory()->create(['category_id' => $category->id, 'is_active' => true]);
+
+    $admin = User::factory()->admin()->create();
+    $owner = User::factory()->owner()->create();
+
+    $this->actingAs($admin)
+        ->get(route('catalog.index'))
+        ->assertRedirect(route('admin.cakes.index'));
+
+    $this->actingAs($admin)
+        ->get(route('cakes.show', $cake->slug))
+        ->assertRedirect(route('admin.cakes.show', $cake));
+
+    $this->actingAs($admin)
+        ->get(route('admin.cakes.show', $cake))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/cakes/show')
+            ->where('cake.id', $cake->id)
+        );
+
+    $this->actingAs($owner)
+        ->get(route('catalog.index'))
+        ->assertRedirect(route('owner.catalog.index'));
+
+    $this->actingAs($owner)
+        ->get(route('cakes.show', $cake->slug))
+        ->assertRedirect(route('owner.catalog.show', $cake->slug));
+
+    $this->actingAs($owner)
+        ->get(route('owner.catalog.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('owner/catalog/index')
+            ->has('cakes', 1)
+        );
+
+    $this->actingAs($owner)
+        ->get(route('owner.catalog.show', $cake->slug))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('owner/catalog/show')
+            ->where('cake.id', $cake->id)
+        );
 });
