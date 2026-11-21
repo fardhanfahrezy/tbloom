@@ -26,11 +26,9 @@ export default function AdminDashboard({ stats }: Props) {
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">
-                            Dashboard Admin
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
+                    <div className="space-y-1">
+                        <h1 className="type-page-title">Dashboard Admin</h1>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
                             Ringkasan operasional katalog kue dan kapasitas
                             produksi hari ini.
                         </p>
@@ -102,10 +100,10 @@ export default function AdminDashboard({ stats }: Props) {
 
                 <div className="grid gap-4 md:grid-cols-2">
                     <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-                        <h2 className="text-lg font-semibold">
+                        <h2 className="type-card-title">
                             Kelola Katalog &amp; Opsi
                         </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
+                        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                             Atur kategori, produk kue, foto, serta variasi
                             ukuran, rasa, dan isian beserta tambahan harganya.
                         </p>
@@ -129,10 +127,10 @@ export default function AdminDashboard({ stats }: Props) {
                     </div>
 
                     <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-                        <h2 className="text-lg font-semibold">
+                        <h2 className="type-card-title">
                             Pesanan, Kapasitas &amp; Slot Jam
                         </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
+                        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                             Proses pesanan masuk, tetapkan batas produksi harian
                             default, dan kelola slot jam penerimaan.
                         </p>

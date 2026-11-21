@@ -1,5 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +39,10 @@ export default function AdminCapacitiesIndex({
     capacities,
     timeSlots,
 }: Props) {
+    const [deleteSlotTarget, setDeleteSlotTarget] =
+        useState<TimeSlotRow | null>(null);
+    const [deletingSlot, setDeletingSlot] = useState(false);
+
     const defaultForm = useForm({
         default_daily_capacity: defaultDailyCapacity,
     });
@@ -84,10 +90,22 @@ export default function AdminCapacitiesIndex({
         );
     };
 
-    const deleteSlot = (slot: TimeSlotRow) => {
-        router.delete(admin.timeSlots.destroy({ slot: slot.id }).url, {
-            preserveScroll: true,
-        });
+    const confirmDeleteSlot = () => {
+        if (!deleteSlotTarget) {
+            return;
+        }
+
+        setDeletingSlot(true);
+        router.delete(
+            admin.timeSlots.destroy({ slot: deleteSlotTarget.id }).url,
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setDeletingSlot(false);
+                    setDeleteSlotTarget(null);
+                },
+            },
+        );
     };
 
     return (
@@ -95,11 +113,11 @@ export default function AdminCapacitiesIndex({
             <Head title="Kapasitas & Slot Jam — Admin TBloom Cake" />
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
+                <div className="space-y-1">
+                    <h1 className="type-page-title">
                         Kapasitas Produksi &amp; Slot Jam
                     </h1>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                         Atur kapasitas produksi harian default (total kue per
                         hari), penutupan tanggal tertentu, dan slot jam
                         pengambilan/pengiriman.
@@ -113,10 +131,10 @@ export default function AdminCapacitiesIndex({
                         onSubmit={submitDefault}
                         className="rounded-xl border border-border bg-card p-6 shadow-sm"
                     >
-                        <h2 className="text-lg font-semibold">
+                        <h2 className="type-card-title">
                             Kapasitas Harian Default
                         </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
+                        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                             Berlaku otomatis untuk tanggal yang belum memiliki
                             pengaturan khusus.
                         </p>
@@ -160,7 +178,7 @@ export default function AdminCapacitiesIndex({
                         onSubmit={submitDateCapacity}
                         className="rounded-xl border border-border bg-card p-6 shadow-sm"
                     >
-                        <h2 className="text-lg font-semibold">
+                        <h2 className="type-card-title">
                             Override Kapasitas per Tanggal
                         </h2>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -231,10 +249,10 @@ export default function AdminCapacitiesIndex({
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-                    <h2 className="text-lg font-semibold">
+                    <h2 className="type-card-title">
                         Daftar Override Kapasitas Mendatang
                     </h2>
-                    <div className="mt-4 divide-y divide-border rounded-lg border border-border">
+                    <div className="mt-4 divide-y divide-border border-t border-border">
                         {capacities.length === 0 ? (
                             <p className="p-4 text-sm text-muted-foreground">
                                 Belum ada override tanggal khusus. Semua tanggal
@@ -273,7 +291,7 @@ export default function AdminCapacitiesIndex({
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-                    <h2 className="text-lg font-semibold">
+                    <h2 className="type-card-title">
                         Slot Jam Pengambilan &amp; Pengiriman
                     </h2>
 
@@ -337,7 +355,7 @@ export default function AdminCapacitiesIndex({
                         </div>
                     </form>
 
-                    <div className="mt-4 divide-y divide-border rounded-lg border border-border">
+                    <div className="mt-4 divide-y divide-border border-t border-border">
                         {timeSlots.length === 0 ? (
                             <p className="p-4 text-sm text-muted-foreground">
                                 Belum ada slot jam penerimaan.
@@ -349,7 +367,7 @@ export default function AdminCapacitiesIndex({
                                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
                                 >
                                     <div className="flex items-center gap-2.5">
-                                        <span className="font-medium">
+                                        <span className="type-numeral font-medium">
                                             {slot.label}
                                         </span>
                                         <Badge
@@ -381,9 +399,15 @@ export default function AdminCapacitiesIndex({
                                             type="button"
                                             size="sm"
                                             variant="ghost"
-                                            onClick={() => deleteSlot(slot)}
+                                            aria-label={`Hapus slot ${slot.label}`}
+                                            onClick={() =>
+                                                setDeleteSlotTarget(slot)
+                                            }
                                         >
-                                            <Trash2 className="size-4 text-destructive" />
+                                            <Trash2
+                                                aria-hidden="true"
+                                                className="size-4 text-destructive"
+                                            />
                                         </Button>
                                     </div>
                                 </div>
@@ -392,6 +416,24 @@ export default function AdminCapacitiesIndex({
                     </div>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={deleteSlotTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !deletingSlot) {
+                        setDeleteSlotTarget(null);
+                    }
+                }}
+                title="Hapus Slot Jam?"
+                description={
+                    deleteSlotTarget
+                        ? `Slot jam "${deleteSlotTarget.label}" akan dihapus permanen.`
+                        : ''
+                }
+                confirmLabel="Hapus Slot"
+                processing={deletingSlot}
+                onConfirm={confirmDeleteSlot}
+            />
         </>
     );
 }

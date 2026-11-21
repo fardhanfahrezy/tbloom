@@ -1,5 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +23,9 @@ type Props = {
 };
 
 export default function AdminCategoriesIndex({ categories }: Props) {
+    const [deleteTarget, setDeleteTarget] = useState<CategoryItem | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
     const form = useForm({
         name: '',
         is_active: true,
@@ -45,10 +50,22 @@ export default function AdminCategoriesIndex({ categories }: Props) {
         );
     };
 
-    const handleDelete = (category: CategoryItem) => {
-        router.delete(admin.categories.destroy({ category: category.id }).url, {
-            preserveScroll: true,
-        });
+    const confirmDelete = () => {
+        if (!deleteTarget) {
+            return;
+        }
+
+        setDeleting(true);
+        router.delete(
+            admin.categories.destroy({ category: deleteTarget.id }).url,
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setDeleting(false);
+                    setDeleteTarget(null);
+                },
+            },
+        );
     };
 
     return (
@@ -56,11 +73,9 @@ export default function AdminCategoriesIndex({ categories }: Props) {
             <Head title="Kategori Kue — Admin TBloom Cake" />
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Kategori Kue
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
+                <div className="space-y-1">
+                    <h1 className="type-page-title">Kategori Kue</h1>
+                    <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                         Kelola pengelompokan kue pada katalog publik TBloom
                         Cake.
                     </p>
@@ -72,9 +87,7 @@ export default function AdminCategoriesIndex({ categories }: Props) {
                     onSubmit={handleSubmit}
                     className="rounded-xl border border-border bg-card p-6 shadow-sm"
                 >
-                    <h2 className="text-base font-semibold">
-                        Tambah Kategori Baru
-                    </h2>
+                    <h2 className="type-card-title">Tambah Kategori Baru</h2>
                     <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">
                         <div className="flex-1 space-y-2">
                             <Label htmlFor="category_name">Nama Kategori</Label>
@@ -124,7 +137,7 @@ export default function AdminCategoriesIndex({ categories }: Props) {
                                                     : 'Nonaktif'}
                                             </Badge>
                                         </div>
-                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                        <p className="type-meta type-numeral mt-0.5 text-muted-foreground">
                                             Slug: {category.slug} •{' '}
                                             {category.cakes_count} produk kue
                                         </p>
@@ -148,8 +161,9 @@ export default function AdminCategoriesIndex({ categories }: Props) {
                                             size="sm"
                                             variant="ghost"
                                             disabled={category.cakes_count > 0}
+                                            aria-label={`Hapus kategori ${category.name}`}
                                             onClick={() =>
-                                                handleDelete(category)
+                                                setDeleteTarget(category)
                                             }
                                             title={
                                                 category.cakes_count > 0
@@ -157,7 +171,10 @@ export default function AdminCategoriesIndex({ categories }: Props) {
                                                     : 'Hapus kategori'
                                             }
                                         >
-                                            <Trash2 className="size-4 text-destructive" />
+                                            <Trash2
+                                                aria-hidden="true"
+                                                className="size-4 text-destructive"
+                                            />
                                         </Button>
                                     </div>
                                 </div>
@@ -166,6 +183,24 @@ export default function AdminCategoriesIndex({ categories }: Props) {
                     </div>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !deleting) {
+                        setDeleteTarget(null);
+                    }
+                }}
+                title="Hapus Kategori Kue?"
+                description={
+                    deleteTarget
+                        ? `Kategori "${deleteTarget.name}" akan dihapus permanen.`
+                        : ''
+                }
+                confirmLabel="Hapus Kategori"
+                processing={deleting}
+                onConfirm={confirmDelete}
+            />
         </>
     );
 }

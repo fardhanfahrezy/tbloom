@@ -1,6 +1,9 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +24,9 @@ type Props = {
 };
 
 export default function OwnerAdminsIndex({ admins }: Props) {
+    const [toggleTarget, setToggleTarget] = useState<AdminUser | null>(null);
+    const [toggling, setToggling] = useState(false);
+
     const form = useForm({
         name: '',
         email: '',
@@ -37,11 +43,22 @@ export default function OwnerAdminsIndex({ admins }: Props) {
         });
     };
 
-    const toggleActive = (adminUser: AdminUser) => {
+    const confirmToggleActive = () => {
+        if (!toggleTarget) {
+            return;
+        }
+
+        setToggling(true);
         router.patch(
-            owner.admins.toggleActive({ user: adminUser.id }).url,
+            owner.admins.toggleActive({ user: toggleTarget.id }).url,
             {},
-            { preserveScroll: true },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setToggling(false);
+                    setToggleTarget(null);
+                },
+            },
         );
     };
 
@@ -50,11 +67,9 @@ export default function OwnerAdminsIndex({ admins }: Props) {
             <Head title="Kelola Admin — Owner TBloom Cake" />
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Kelola Akun Admin
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
+                <div className="space-y-1">
+                    <h1 className="type-page-title">Kelola Akun Admin</h1>
+                    <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                         Buat dan atur status aktif akun Admin operasional TBloom
                         Cake.
                     </p>
@@ -66,7 +81,7 @@ export default function OwnerAdminsIndex({ admins }: Props) {
                     onSubmit={handleSubmit}
                     className="rounded-xl border border-border bg-card p-6 shadow-sm"
                 >
-                    <h2 className="text-lg font-semibold">Tambah Admin Baru</h2>
+                    <h2 className="type-card-title">Tambah Admin Baru</h2>
 
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
                         <div className="space-y-2">
@@ -112,9 +127,8 @@ export default function OwnerAdminsIndex({ admins }: Props) {
 
                         <div className="space-y-2">
                             <Label htmlFor="admin_password">Kata Sandi</Label>
-                            <Input
+                            <PasswordInput
                                 id="admin_password"
-                                type="password"
                                 value={form.data.password}
                                 onChange={(e) =>
                                     form.setData('password', e.target.value)
@@ -127,9 +141,8 @@ export default function OwnerAdminsIndex({ admins }: Props) {
                             <Label htmlFor="admin_password_confirmation">
                                 Konfirmasi Kata Sandi
                             </Label>
-                            <Input
+                            <PasswordInput
                                 id="admin_password_confirmation"
-                                type="password"
                                 value={form.data.password_confirmation}
                                 onChange={(e) =>
                                     form.setData(
@@ -149,8 +162,8 @@ export default function OwnerAdminsIndex({ admins }: Props) {
                 </form>
 
                 <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-                    <h2 className="text-lg font-semibold">Daftar Akun Admin</h2>
-                    <div className="mt-4 divide-y divide-border rounded-lg border border-border">
+                    <h2 className="type-card-title">Daftar Akun Admin</h2>
+                    <div className="mt-4 divide-y divide-border border-t border-border">
                         {admins.length === 0 ? (
                             <p className="p-4 text-sm text-muted-foreground">
                                 Belum ada akun Admin yang terdaftar.
@@ -178,7 +191,7 @@ export default function OwnerAdminsIndex({ admins }: Props) {
                                                     : 'Nonaktif'}
                                             </Badge>
                                         </div>
-                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                        <p className="type-meta type-numeral mt-0.5 text-muted-foreground">
                                             {adminUser.email}
                                             {adminUser.phone
                                                 ? ` • ${adminUser.phone}`
@@ -190,7 +203,9 @@ export default function OwnerAdminsIndex({ admins }: Props) {
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        onClick={() => toggleActive(adminUser)}
+                                        onClick={() =>
+                                            setToggleTarget(adminUser)
+                                        }
                                     >
                                         {adminUser.is_active
                                             ? 'Nonaktifkan'
@@ -202,6 +217,31 @@ export default function OwnerAdminsIndex({ admins }: Props) {
                     </div>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={toggleTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !toggling) {
+                        setToggleTarget(null);
+                    }
+                }}
+                title={
+                    toggleTarget?.is_active
+                        ? 'Nonaktifkan Akun Admin?'
+                        : 'Aktifkan Kembali Akun Admin?'
+                }
+                description={
+                    toggleTarget?.is_active
+                        ? `Admin "${toggleTarget.name}" tidak akan bisa masuk dan mengakses dashboard operasional sampai diaktifkan kembali.`
+                        : `Admin "${toggleTarget?.name ?? ''}" akan kembali memiliki akses penuh ke dashboard operasional.`
+                }
+                confirmLabel={
+                    toggleTarget?.is_active ? 'Nonaktifkan' : 'Aktifkan'
+                }
+                variant={toggleTarget?.is_active ? 'destructive' : 'default'}
+                processing={toggling}
+                onConfirm={confirmToggleActive}
+            />
         </>
     );
 }

@@ -29,11 +29,9 @@ export default function OwnerDashboard({ stats, recentVisits }: Props) {
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">
-                            Dashboard Owner
-                        </h1>
-                        <p className="text-sm text-muted-foreground">
+                    <div className="space-y-1">
+                        <h1 className="type-page-title">Dashboard Owner</h1>
+                        <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                             Ringkasan statistik bisnis TBloom Cake dan akses
                             pengelolaan akun Admin.
                         </p>
@@ -53,7 +51,7 @@ export default function OwnerDashboard({ stats, recentVisits }: Props) {
                             {formatRupiah(stats.totalRevenue)}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                            Terhubung otomatis dengan transaksi Fase 3
+                            Total akumulasi dari seluruh pesanan lunas
                         </p>
                     </div>
 
@@ -98,7 +96,7 @@ export default function OwnerDashboard({ stats, recentVisits }: Props) {
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-                    <h2 className="text-lg font-semibold">
+                    <h2 className="type-card-title">
                         Tren Kunjungan 7 Hari Terakhir
                     </h2>
                     {recentVisits.length === 0 ? (
@@ -106,13 +104,13 @@ export default function OwnerDashboard({ stats, recentVisits }: Props) {
                             Belum ada catatan kunjungan publik.
                         </p>
                     ) : (
-                        <div className="mt-4 divide-y divide-border rounded-lg border border-border">
+                        <div className="mt-4 divide-y divide-border border-t border-border">
                             {recentVisits.map((point) => (
                                 <div
                                     key={point.date}
                                     className="flex items-center justify-between px-4 py-2.5 text-sm"
                                 >
-                                    <span className="font-medium">
+                                    <span className="type-numeral font-medium">
                                         {point.date}
                                     </span>
                                     <span className="font-semibold tabular-nums">

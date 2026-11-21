@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 import admin from '@/routes/admin';
 
 type MasterOption = {
@@ -71,7 +73,7 @@ function OptionPivotChecklist({
     };
 
     return (
-        <div className="space-y-3 rounded-lg border border-border p-4">
+        <div className="space-y-3 rounded-lg bg-muted/40 p-4">
             <h3 className="text-sm font-semibold">{title}</h3>
             {available.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
@@ -122,7 +124,7 @@ function OptionPivotChecklist({
                                                     Number(e.target.value),
                                                 )
                                             }
-                                            className="h-8 w-28 text-right text-sm"
+                                            className="h-8 w-28 text-right text-sm tabular-nums"
                                         />
                                     </div>
                                 )}
@@ -200,13 +202,13 @@ export default function AdminCakeForm({
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
                 <div className="flex items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">
+                    <div className="space-y-1">
+                        <h1 className="type-page-title">
                             {isEditing
                                 ? `Ubah Kue: ${cake.name}`
                                 : 'Tambah Kue'}
                         </h1>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                             Lengkapi informasi produk, foto, dan variasi opsi
                             beserta tambahan harganya.
                         </p>
@@ -236,13 +238,12 @@ export default function AdminCakeForm({
 
                         <div className="space-y-2">
                             <Label htmlFor="category_id">Kategori</Label>
-                            <select
+                            <NativeSelect
                                 id="category_id"
                                 value={form.data.category_id}
                                 onChange={(e) =>
                                     form.setData('category_id', e.target.value)
                                 }
-                                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                             >
                                 {categories.map((category) => (
                                     <option
@@ -252,7 +253,7 @@ export default function AdminCakeForm({
                                         {category.name}
                                     </option>
                                 ))}
-                            </select>
+                            </NativeSelect>
                             <InputError message={form.errors.category_id} />
                         </div>
 
@@ -322,7 +323,7 @@ export default function AdminCakeForm({
 
                         <div className="space-y-2 md:col-span-2">
                             <Label htmlFor="description">Deskripsi Kue</Label>
-                            <textarea
+                            <Textarea
                                 id="description"
                                 rows={3}
                                 value={form.data.description}
@@ -330,7 +331,6 @@ export default function AdminCakeForm({
                                     form.setData('description', e.target.value)
                                 }
                                 placeholder="Jelaskan karakter kue, dekorasi, dan kecocokan acara..."
-                                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                             />
                             <InputError message={form.errors.description} />
                         </div>
@@ -352,10 +352,17 @@ export default function AdminCakeForm({
                             />
                             <InputError message={form.errors.image} />
                             {cake?.image_url && (
-                                <p className="text-xs text-muted-foreground">
-                                    Foto saat ini tersimpan. Unggah foto baru
-                                    jika ingin mengganti.
-                                </p>
+                                <div className="mt-2 flex items-center gap-3 rounded-lg bg-muted/40 p-2.5">
+                                    <img
+                                        src={cake.image_url}
+                                        alt={`Foto saat ini untuk ${cake.name}`}
+                                        className="size-16 rounded-md border border-border object-cover"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Foto saat ini tersimpan. Unggah foto
+                                        baru jika ingin mengganti.
+                                    </p>
+                                </div>
                             )}
                         </div>
 

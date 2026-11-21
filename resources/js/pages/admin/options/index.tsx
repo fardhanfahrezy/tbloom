@@ -1,5 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +34,9 @@ function OptionSection({
     placeholder: string;
     items: OptionItem[];
 }) {
+    const [deleteTarget, setDeleteTarget] = useState<OptionItem | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
     const form = useForm({
         name: '',
     });
@@ -55,15 +60,27 @@ function OptionSection({
         );
     };
 
-    const handleDelete = (item: OptionItem) => {
-        router.delete(admin.options.destroy({ type, id: item.id }).url, {
-            preserveScroll: true,
-        });
+    const confirmDelete = () => {
+        if (!deleteTarget) {
+            return;
+        }
+
+        setDeleting(true);
+        router.delete(
+            admin.options.destroy({ type, id: deleteTarget.id }).url,
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setDeleting(false);
+                    setDeleteTarget(null);
+                },
+            },
+        );
     };
 
     return (
         <section className="rounded-xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="text-lg font-semibold">{title}</h2>
+            <h2 className="type-card-title">{title}</h2>
 
             <form onSubmit={handleAdd} className="mt-4 flex gap-2">
                 <div className="flex-1">
@@ -79,7 +96,7 @@ function OptionSection({
                 </Button>
             </form>
 
-            <div className="mt-4 divide-y divide-border rounded-lg border border-border">
+            <div className="mt-4 divide-y divide-border border-t border-border">
                 {items.length === 0 ? (
                     <p className="p-4 text-sm text-muted-foreground">
                         Belum ada data {title.toLowerCase()}.
@@ -117,15 +134,37 @@ function OptionSection({
                                     type="button"
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => handleDelete(item)}
+                                    aria-label={`Hapus ${item.name}`}
+                                    onClick={() => setDeleteTarget(item)}
                                 >
-                                    <Trash2 className="size-4 text-destructive" />
+                                    <Trash2
+                                        aria-hidden="true"
+                                        className="size-4 text-destructive"
+                                    />
                                 </Button>
                             </div>
                         </div>
                     ))
                 )}
             </div>
+
+            <ConfirmDialog
+                open={deleteTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !deleting) {
+                        setDeleteTarget(null);
+                    }
+                }}
+                title={`Hapus Opsi ${title}?`}
+                description={
+                    deleteTarget
+                        ? `Opsi "${deleteTarget.name}" akan dihapus permanen dari daftar master.`
+                        : ''
+                }
+                confirmLabel="Hapus Opsi"
+                processing={deleting}
+                onConfirm={confirmDelete}
+            />
         </section>
     );
 }
@@ -136,11 +175,9 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
             <Head title="Opsi Kue — Admin TBloom Cake" />
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Master Opsi Kue
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
+                <div className="space-y-1">
+                    <h1 className="type-page-title">Master Opsi Kue</h1>
+                    <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                         Kelola daftar Ukuran, Rasa (Flavor), dan Isian (Filling)
                         yang dapat dipasang ke masing-masing produk kue.
                     </p>
