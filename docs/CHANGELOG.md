@@ -4,6 +4,22 @@ Dokumen ini mencatat riwayat perubahan signifikan pada konfigurasi, kode, dan do
 
 ---
 
+## [Audit Remediation P0–P2 & Role Catalogs] — 2026-11-22
+
+### Added & Changed
+
+- **Katalog Khusus Per Role (Navigasi Konsisten):**
+  - Menambahkan `/admin/cakes/{cake}` (`admin/cakes/show.tsx`) beserta filter kategori & pencarian di `/admin/cakes` serta pengamanan hapus jika kue sudah memiliki pesanan.
+  - Menambahkan `App\Http\Controllers\Owner\CatalogController` beserta `/owner/catalog` dan `/owner/catalog/{cake:slug}` (`owner/catalog/index.tsx`, `owner/catalog/show.tsx`) di dalam layout sidebar Owner untuk memantau produk, jumlah pesanan, dan omzet per kue.
+  - Mengarahkan Admin & Owner yang mengakses `/katalog` atau `/cakes/{slug}` ke halaman katalog sidebar masing-masing (`AppSidebar` tidak lagi menautkan Admin/Owner keluar ke top-nav publik).
+- **Perbaikan P0–P2 Hasil Audit Impeccable + UI/UX Pro Max:**
+  - **P0:** Menambahkan menu akun Customer (`Pesanan Saya`, `Pengaturan Akun`, `Keluar`) di `PublicHeader`; menambahkan `ConfirmDialog` untuk seluruh aksi hapus/nonaktif Admin & Owner serta penolakan pesanan.
+  - **P1:** Menjadikan `recipient_age` opsional (`2026_11_22_000001_make_recipient_age_nullable_on_orders_table`); mengunci lanjut Tahap 1 saat `preview` sedang loading/error (+ tombol *Coba Lagi*); menambahkan bar total mobile pada `/orders/create`; memperbaiki kontras `--destructive` dark mode, dukungan `prefers-reduced-motion`, `aria-describedby`, `aria-pressed`, dan `aria-hidden="true"`; melokalkan sisa label starter kit ke Bahasa Indonesia dan mengganti pesan error teknis Midtrans/Fase 3.
+  - **P2:** Melipat pengaturan *Biaya Layanan Midtrans* di `/admin/orders`, menambahkan pencarian & filter `required_date`, mengelompokkan `AppSidebar`, memakai `PasswordInput` pada form Admin Owner, dan membersihkan sisa warna `neutral-*`/`red-*`/`green-*`.
+- **Pengujian Pest:** Menambah skenario pada `tests/Feature/CatalogTest.php` dan `tests/Feature/OrderPricingAndPaymentTest.php` (`75 passed`, `392 assertions`).
+
+---
+
 ## [Fase 3] — 2026-11-21
 
 ### Added (Form Pemesanan Stepper 3 Tahap, Locking Kapasitas, & Midtrans Snap)
