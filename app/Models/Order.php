@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Storage;
  * @property CarbonImmutable $order_date
  * @property CarbonImmutable $required_date
  * @property string $recipient_name
- * @property int $recipient_age
+ * @property int|null $recipient_age
  * @property string $cake_message
  * @property string|null $special_notes
  * @property string|null $uploaded_image
