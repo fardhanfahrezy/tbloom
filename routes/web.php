@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\WhatsAppVerificationController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\Owner\AdminAccountController;
+use App\Http\Controllers\Owner\CatalogController as OwnerCatalogController;
 use App\Http\Controllers\Owner\OwnerDashboardController;
 use App\Http\Controllers\Webhooks\MidtransWebhookController;
 use Illuminate\Http\Request;
@@ -73,7 +74,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('cakes', [CakeController::class, 'index'])->name('cakes.index');
         Route::get('cakes/create', [CakeController::class, 'create'])->name('cakes.create');
         Route::post('cakes', [CakeController::class, 'store'])->name('cakes.store');
-        Route::get('cakes/{cake}/edit', [CakeController::class, 'edit'])->name('cakes.edit');
+        Route::get('cakes/{cake}', [CakeController::class, 'show'])->whereNumber('cake')->name('cakes.show');
+        Route::get('cakes/{cake}/edit', [CakeController::class, 'edit'])->whereNumber('cake')->name('cakes.edit');
         Route::patch('cakes/{cake}', [CakeController::class, 'update'])->name('cakes.update');
         Route::delete('cakes/{cake}', [CakeController::class, 'destroy'])->name('cakes.destroy');
 
@@ -106,6 +108,8 @@ Route::middleware(['auth', 'verified', 'role:owner'])
     ->name('owner.')
     ->group(function () {
         Route::get('dashboard', OwnerDashboardController::class)->name('dashboard');
+        Route::get('catalog', [OwnerCatalogController::class, 'index'])->name('catalog.index');
+        Route::get('catalog/{cake:slug}', [OwnerCatalogController::class, 'show'])->name('catalog.show');
         Route::get('admins', [AdminAccountController::class, 'index'])->name('admins.index');
         Route::post('admins', [AdminAccountController::class, 'store'])->name('admins.store');
         Route::patch('admins/{user}/toggle-active', [AdminAccountController::class, 'toggleActive'])->name('admins.toggle-active');

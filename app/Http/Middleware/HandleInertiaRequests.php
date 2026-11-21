@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\WhatsAppUrl;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -46,6 +47,7 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'whatsappUrl' => fn (): string => WhatsAppUrl::customCakeUrl(),
         ];
     }
 }

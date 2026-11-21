@@ -10,6 +10,7 @@ use App\Models\Filling;
 use App\Models\Flavor;
 use App\Models\Size;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -18,10 +19,26 @@ use Inertia\Response;
 
 class CakeController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $selectedCategory = $request->string('category')->trim()->toString();
+        $search = $request->string('search')->trim()->toString();
+
+        $categories = Category::query()
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
+
         $cakes = Cake::query()
-            ->with('category:id,name')
+            ->with('category:id,name,slug')
+            ->when($selectedCategory !== '', function ($query) use ($selectedCategory): void {
+                $query->whereHas('category', fn ($q) => $q->where('slug', $selectedCategory));
+            })
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($q) use ($search): void {
+                    $q->where('name', 'ilike', "%{$search}%")
+                        ->orWhere('description', 'ilike', "%{$search}%");
+                });
+            })
             ->latest('id')
             ->get()
             ->map(fn (Cake $cake): array => [
@@ -37,11 +54,65 @@ class CakeController extends Controller
                 'category' => $cake->category ? [
                     'id' => $cake->category->id,
                     'name' => $cake->category->name,
+                    'slug' => $cake->category->slug,
                 ] : null,
             ]);
 
         return Inertia::render('admin/cakes/index', [
             'cakes' => $cakes,
+            'categories' => $categories,
+            'filters' => [
+                'category' => $selectedCategory,
+                'search' => $search,
+            ],
+        ]);
+    }
+
+    public function show(Cake $cake): Response
+    {
+        $cake->load([
+            'category:id,name,slug,is_active',
+            'sizes' => fn ($query) => $query->orderBy('name'),
+            'flavors' => fn ($query) => $query->orderBy('name'),
+            'fillings' => fn ($query) => $query->orderBy('name'),
+        ]);
+
+        return Inertia::render('admin/cakes/show', [
+            'cake' => [
+                'id' => $cake->id,
+                'name' => $cake->name,
+                'slug' => $cake->slug,
+                'description' => $cake->description,
+                'image_url' => $cake->image_url,
+                'base_price' => $cake->base_price,
+                'allow_image_upload' => $cake->allow_image_upload,
+                'production_days' => $cake->production_days,
+                'minimum_order_days' => $cake->minimum_order_days,
+                'is_active' => $cake->is_active,
+                'category' => $cake->category ? [
+                    'id' => $cake->category->id,
+                    'name' => $cake->category->name,
+                    'is_active' => $cake->category->is_active,
+                ] : null,
+                'sizes' => $cake->sizes->map(fn ($s): array => [
+                    'id' => $s->id,
+                    'name' => $s->name,
+                    'is_active' => (bool) $s->is_active,
+                    'additional_price' => (int) ($s->pivot?->getAttribute('additional_price') ?? 0),
+                ])->values(),
+                'flavors' => $cake->flavors->map(fn ($f): array => [
+                    'id' => $f->id,
+                    'name' => $f->name,
+                    'is_active' => (bool) $f->is_active,
+                    'additional_price' => (int) ($f->pivot?->getAttribute('additional_price') ?? 0),
+                ])->values(),
+                'fillings' => $cake->fillings->map(fn ($fl): array => [
+                    'id' => $fl->id,
+                    'name' => $fl->name,
+                    'is_active' => (bool) $fl->is_active,
+                    'additional_price' => (int) ($fl->pivot?->getAttribute('additional_price') ?? 0),
+                ])->values(),
+            ],
         ]);
     }
 
@@ -149,6 +220,10 @@ class CakeController extends Controller
 
     public function destroy(Cake $cake): RedirectResponse
     {
+        if ($cake->orders()->exists()) {
+            return back()->with('error', 'Kue ini sudah memiliki riwayat pesanan sehingga tidak dapat dihapus. Nonaktifkan saja agar tidak tampil di katalog.');
+        }
+
         if ($cake->image) {
             Storage::disk('public')->delete($cake->image);
         }

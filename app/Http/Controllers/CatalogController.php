@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Cake;
 use App\Models\Category;
 use App\Models\DailyVisitStat;
+use App\Services\CapacityService;
 use App\Support\WhatsAppUrl;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class CatalogController extends Controller
 {
+    public function __construct(private CapacityService $capacityService) {}
+
     public function landing(): Response
     {
         DailyVisitStat::recordVisit();
@@ -31,8 +35,16 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        if ($request->user()?->isOwner()) {
+            return to_route('owner.catalog.index', $request->only(['category', 'search']));
+        }
+
+        if ($request->user()?->isAdmin()) {
+            return to_route('admin.cakes.index', $request->only(['category', 'search']));
+        }
+
         DailyVisitStat::recordVisit();
 
         $selectedCategory = $request->string('category')->trim()->toString();
@@ -71,8 +83,16 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function show(Cake $cake): Response
+    public function show(Request $request, Cake $cake): Response|RedirectResponse
     {
+        if ($request->user()?->isOwner()) {
+            return to_route('owner.catalog.show', $cake);
+        }
+
+        if ($request->user()?->isAdmin()) {
+            return to_route('admin.cakes.show', $cake);
+        }
+
         $cake->load([
             'category:id,name,slug,is_active',
             'sizes' => fn ($query) => $query->where('is_active', true)->orderBy('name'),
@@ -114,6 +134,7 @@ class CatalogController extends Controller
                     'additional_price' => (int) ($filling->pivot?->getAttribute('additional_price') ?? 0),
                 ])->values(),
             ],
+            'earliestDateLabel' => $this->capacityService->earliestValidDate($cake)->format('d M Y'),
             'whatsappUrl' => WhatsAppUrl::customCakeUrl($cake->name),
         ]);
     }

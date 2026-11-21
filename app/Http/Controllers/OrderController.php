@@ -116,6 +116,7 @@ class OrderController extends Controller
             ],
             'timeSlots' => $timeSlots,
             'earliestDate' => $earliestDate->format('Y-m-d'),
+            'earliestDateLabel' => $earliestDate->format('d M Y'),
             'feeConfig' => $this->pricingService->feeConfig(),
             'customer' => [
                 'name' => $request->user()->name,
@@ -239,7 +240,7 @@ class OrderController extends Controller
                 'order_date' => $this->capacityService->today()->toDateString(),
                 'required_date' => $requiredDate->toDateString(),
                 'recipient_name' => $validated['recipient_name'],
-                'recipient_age' => (int) $validated['recipient_age'],
+                'recipient_age' => isset($validated['recipient_age']) ? (int) $validated['recipient_age'] : null,
                 'cake_message' => $validated['cake_message'],
                 'special_notes' => $validated['special_notes'] ?? null,
                 'uploaded_image' => $uploadedImagePath,

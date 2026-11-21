@@ -27,11 +27,26 @@ class OrderController extends Controller
     public function index(Request $request): Response
     {
         $selectedStatus = $request->string('status')->trim()->toString();
+        $search = $request->string('search')->trim()->toString();
+        $requiredDate = $request->string('date')->trim()->toString();
 
         $orders = Order::query()
             ->with(['user:id,name,phone', 'cake:id,name'])
             ->when($selectedStatus !== '', function ($query) use ($selectedStatus): void {
                 $query->where('order_status', $selectedStatus);
+            })
+            ->when($requiredDate !== '', function ($query) use ($requiredDate): void {
+                $query->whereDate('required_date', $requiredDate);
+            })
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($q) use ($search): void {
+                    $q->where('order_number', 'ilike', "%{$search}%")
+                        ->orWhereHas('user', function ($uq) use ($search): void {
+                            $uq->where('name', 'ilike', "%{$search}%")
+                                ->orWhere('phone', 'ilike', "%{$search}%");
+                        })
+                        ->orWhereHas('cake', fn ($cq) => $cq->where('name', 'ilike', "%{$search}%"));
+                });
             })
             ->latest('id')
             ->get()
@@ -57,6 +72,11 @@ class OrderController extends Controller
         return Inertia::render('admin/orders/index', [
             'orders' => $orders,
             'selectedStatus' => $selectedStatus,
+            'filters' => [
+                'status' => $selectedStatus,
+                'search' => $search,
+                'date' => $requiredDate,
+            ],
             'statusOptions' => OrderStatus::options(),
             'feeConfig' => $this->pricingService->feeConfig(),
         ]);
