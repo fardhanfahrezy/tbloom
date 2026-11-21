@@ -26,7 +26,11 @@ export function CakeImage({ name, imageUrl, className }: Props) {
                 className,
             )}
         >
-            <Cake className="size-10 opacity-75" strokeWidth={1.5} />
+            <Cake
+                aria-hidden="true"
+                className="size-10 opacity-75"
+                strokeWidth={1.5}
+            />
             <span className="px-4 text-center text-xs font-medium">
                 Foto produk belum diunggah
             </span>

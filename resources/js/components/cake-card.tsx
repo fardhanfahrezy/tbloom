@@ -25,7 +25,7 @@ export type CakeCardItem = {
 
 export function CakeCard({ cake }: { cake: CakeCardItem }) {
     return (
-        <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
+        <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-colors hover:border-primary/45">
             <Link
                 href={cakesRoutes.show({ cake: cake.slug })}
                 className="aspect-[4/3] w-full overflow-hidden border-b border-border"
@@ -38,33 +38,36 @@ export function CakeCard({ cake }: { cake: CakeCardItem }) {
                     {cake.category && (
                         <Badge variant="secondary">{cake.category.name}</Badge>
                     )}
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                        <CalendarClock className="size-3.5" />
+                    <span className="type-meta type-numeral inline-flex items-center gap-1 text-muted-foreground">
+                        <CalendarClock
+                            aria-hidden="true"
+                            className="size-3.5"
+                        />
                         Min. H-{cake.minimum_order_days}
                     </span>
                 </div>
 
-                <h3 className="mt-3 text-lg font-semibold tracking-tight text-foreground">
+                <h3 className="type-card-title mt-3 text-foreground">
                     <Link
                         href={cakesRoutes.show({ cake: cake.slug })}
-                        className="hover:text-primary"
+                        className="transition-colors hover:text-primary"
                     >
                         {cake.name}
                     </Link>
                 </h3>
 
                 {cake.description && (
-                    <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                         {cake.description}
                     </p>
                 )}
 
                 <div className="mt-auto flex items-center justify-between gap-3 pt-5">
                     <div>
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="type-meta block text-muted-foreground">
                             Mulai dari
                         </span>
-                        <span className="text-lg font-bold text-primary tabular-nums">
+                        <span className="type-numeral text-lg font-bold tracking-[-0.015em] text-primary">
                             {formatRupiah(cake.base_price)}
                         </span>
                     </div>

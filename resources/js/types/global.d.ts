@@ -16,6 +16,7 @@ declare module '@inertiajs/core' {
                 error?: string | null;
             };
             sidebarOpen: boolean;
+            whatsappUrl: string;
             [key: string]: unknown;
         };
     }

@@ -4,7 +4,9 @@ import {
     CalendarClock,
     ClipboardList,
     FolderTree,
+    Home,
     LayoutGrid,
+    ShoppingBag,
     SlidersHorizontal,
     Store,
     Users,
@@ -21,9 +23,10 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { dashboard, home } from '@/routes';
 import admin from '@/routes/admin';
 import catalog from '@/routes/catalog';
+import orders from '@/routes/orders';
 import owner from '@/routes/owner';
 import type { NavItem } from '@/types';
 
@@ -31,68 +34,93 @@ export function AppSidebar() {
     const { auth } = usePage().props;
     const role = auth.user?.role;
 
-    const mainNavItems: NavItem[] =
+    const navGroups: { label: string; items: NavItem[] }[] =
         role === 'owner'
             ? [
                   {
-                      title: 'Dashboard Owner',
-                      href: owner.dashboard(),
-                      icon: LayoutGrid,
-                  },
-                  {
-                      title: 'Kelola Admin',
-                      href: owner.admins.index(),
-                      icon: Users,
-                  },
-                  {
-                      title: 'Katalog Publik',
-                      href: catalog.index(),
-                      icon: Store,
+                      label: 'Bisnis & Akses',
+                      items: [
+                          {
+                              title: 'Dashboard Owner',
+                              href: owner.dashboard(),
+                              icon: LayoutGrid,
+                          },
+                          {
+                              title: 'Katalog Kue',
+                              href: owner.catalog.index(),
+                              icon: Store,
+                          },
+                          {
+                              title: 'Kelola Admin',
+                              href: owner.admins.index(),
+                              icon: Users,
+                          },
+                      ],
                   },
               ]
             : role === 'admin'
               ? [
                     {
-                        title: 'Dashboard Admin',
-                        href: admin.dashboard(),
-                        icon: LayoutGrid,
+                        label: 'Operasional',
+                        items: [
+                            {
+                                title: 'Dashboard Admin',
+                                href: admin.dashboard(),
+                                icon: LayoutGrid,
+                            },
+                            {
+                                title: 'Kelola Pesanan',
+                                href: admin.orders.index(),
+                                icon: ClipboardList,
+                            },
+                            {
+                                title: 'Kapasitas & Slot',
+                                href: admin.capacities.index(),
+                                icon: CalendarClock,
+                            },
+                        ],
                     },
                     {
-                        title: 'Kategori Kue',
-                        href: admin.categories.index(),
-                        icon: FolderTree,
-                    },
-                    {
-                        title: 'Katalog Kue',
-                        href: admin.cakes.index(),
-                        icon: Cake,
-                    },
-                    {
-                        title: 'Opsi Kue',
-                        href: admin.options.index(),
-                        icon: SlidersHorizontal,
-                    },
-                    {
-                        title: 'Kapasitas & Slot',
-                        href: admin.capacities.index(),
-                        icon: CalendarClock,
-                    },
-                    {
-                        title: 'Kelola Pesanan',
-                        href: admin.orders.index(),
-                        icon: ClipboardList,
-                    },
-                    {
-                        title: 'Katalog Publik',
-                        href: catalog.index(),
-                        icon: Store,
+                        label: 'Katalog',
+                        items: [
+                            {
+                                title: 'Katalog Kue',
+                                href: admin.cakes.index(),
+                                icon: Cake,
+                            },
+                            {
+                                title: 'Kategori Kue',
+                                href: admin.categories.index(),
+                                icon: FolderTree,
+                            },
+                            {
+                                title: 'Opsi Kue',
+                                href: admin.options.index(),
+                                icon: SlidersHorizontal,
+                            },
+                        ],
                     },
                 ]
               : [
                     {
-                        title: 'Katalog Kue',
-                        href: catalog.index(),
-                        icon: Store,
+                        label: 'Menu Utama',
+                        items: [
+                            {
+                                title: 'Beranda',
+                                href: home(),
+                                icon: Home,
+                            },
+                            {
+                                title: 'Katalog Kue',
+                                href: catalog.index(),
+                                icon: Store,
+                            },
+                            {
+                                title: 'Pesanan Saya',
+                                href: orders.index(),
+                                icon: ShoppingBag,
+                            },
+                        ],
                     },
                 ];
 
@@ -111,7 +139,13 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                {navGroups.map((group) => (
+                    <NavMain
+                        key={group.label}
+                        label={group.label}
+                        items={group.items}
+                    />
+                ))}
             </SidebarContent>
 
             <SidebarFooter>

@@ -212,6 +212,7 @@
 }
 
 :root {
+    color-scheme: light;
     --coffee-bean: #251306;
     --espresso: #512323;
     --dark-coffee: #442818;
@@ -255,6 +256,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --coffee-bean: #251306;
     --espresso: #512323;
     --dark-coffee: #442818;
@@ -276,7 +278,7 @@
     --muted-foreground: #c3b59c;
     --accent: #512323;
     --accent-foreground: #f7e3df;
-    --destructive: #d94a38;
+    --destructive: #b83223;
     --destructive-foreground: #ffffff;
     --border: #4d3221;
     --input: #4d3221;
@@ -301,12 +303,24 @@
         @apply border-border outline-ring/50;
     }
 
+    html {
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+    }
+
     body {
-        @apply bg-background font-sans text-foreground selection:bg-espresso selection:text-soft-blush;
+        @apply bg-background font-sans text-foreground caret-primary selection:bg-primary selection:text-primary-foreground;
+    }
+
+    input,
+    textarea,
+    select {
+        caret-color: var(--primary);
     }
 
     .dark body {
         letter-spacing: 0.005em;
+        line-height: 1.6;
     }
 
     h1,
@@ -316,7 +330,74 @@
         text-wrap: balance;
     }
 
-    p {
+    p,
+    dd,
+    li {
         text-wrap: pretty;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer utilities {
+    .type-display {
+        font-size: 2.25rem;
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+    }
+
+    .type-page-title {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+    }
+
+    .type-section-title {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+    }
+
+    .type-card-title {
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.35;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+    }
+
+    .type-lead {
+        max-width: 65ch;
+        font-size: 0.875rem;
+        font-weight: 400;
+        line-height: 1.65;
+        text-wrap: pretty;
+    }
+
+    .type-meta {
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.35;
+        letter-spacing: 0.01em;
+    }
+
+    .type-numeral {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: 'tnum' 1;
     }
 }
