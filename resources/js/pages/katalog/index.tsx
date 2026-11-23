@@ -53,15 +53,16 @@ export default function KatalogIndex({
             <div className="min-h-screen bg-background text-foreground">
                 <PublicHeader />
 
-                <main className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
-                    <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-sm md:flex-row md:items-center md:justify-between">
-                        <div className="space-y-1">
-                            <h1 className="type-page-title">
+                <main className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+                    <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
+                        <div className="space-y-1.5">
+                            <h1 className="type-section-title text-foreground">
                                 Katalog Kue TBloom
                             </h1>
-                            <p className="type-numeral text-sm leading-relaxed text-muted-foreground">
+                            <p className="type-numeral max-w-[54ch] text-base leading-relaxed text-pretty text-muted-foreground">
                                 Menampilkan {cakes.length} pilihan kue yang
-                                tersedia untuk dipesan.
+                                tersedia untuk dipersonalisasi sesuai momen
+                                spesial Anda.
                             </p>
                         </div>
 

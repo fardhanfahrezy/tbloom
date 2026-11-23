@@ -92,7 +92,7 @@ export default function CakeShow({
                     </div>
                     <div className="grid gap-8 lg:grid-cols-2">
                         <div className="space-y-4">
-                            <div className="aspect-[4/3] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+                            <div className="aspect-[4/3] overflow-hidden rounded-xl border border-border bg-card">
                                 <CakeImage
                                     name={cake.name}
                                     imageUrl={cake.image_url}

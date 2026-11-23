@@ -495,7 +495,7 @@ export default function OrderCreate({
                     <div className="grid gap-8 lg:grid-cols-3">
                         <form
                             onSubmit={handleSubmit}
-                            className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8 lg:col-span-2"
+                            className="space-y-6 rounded-xl border border-border bg-card p-6 sm:p-8 lg:col-span-2"
                         >
                             {stepError && (
                                 <div
@@ -1236,7 +1236,7 @@ export default function OrderCreate({
                             )}
                         </form>
 
-                        <aside className="h-fit space-y-5 rounded-xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-6">
+                        <aside className="h-fit space-y-5 rounded-xl border border-border bg-card p-6 lg:sticky lg:top-6">
                             <div className="flex items-center gap-4">
                                 <div className="size-16 shrink-0 overflow-hidden rounded-lg border border-border">
                                     <CakeImage

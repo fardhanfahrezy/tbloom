@@ -14,12 +14,18 @@ colors:
     warm-umber: '#8b7a66'
     deep-crimson: '#8a1810'
 typography:
+    display-lg:
+        fontFamily: 'Poppins, ui-sans-serif, system-ui, sans-serif'
+        fontSize: '3rem'
+        fontWeight: 700
+        lineHeight: 1.12
+        letterSpacing: '-0.028em'
     display:
         fontFamily: 'Poppins, ui-sans-serif, system-ui, sans-serif'
         fontSize: '2.25rem'
         fontWeight: 700
-        lineHeight: 1.15
-        letterSpacing: '-0.025em'
+        lineHeight: 1.12
+        letterSpacing: '-0.028em'
     headline:
         fontFamily: 'Poppins, ui-sans-serif, system-ui, sans-serif'
         fontSize: '1.5rem'
