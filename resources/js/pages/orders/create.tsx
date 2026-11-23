@@ -2,17 +2,33 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertCircle,
     ArrowLeft,
+    CakeSlice,
     Check,
     CheckCircle2,
+    ChevronUp,
+    CreditCard,
     Lock,
+    Truck,
     X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useMemo, useState } from 'react';
 import { CakeImage } from '@/components/cake-image-placeholder';
 import InputError from '@/components/input-error';
 import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import {
+    Drawer,
+    DrawerClose,
+    DrawerContent,
+    DrawerDescription,
+    DrawerFooter,
+    DrawerHeader,
+    DrawerTitle,
+    DrawerTrigger,
+} from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -53,6 +69,7 @@ type Props = {
     timeSlots: TimeSlotItem[];
     earliestDate: string;
     earliestDateLabel?: string;
+    unavailableDates?: string[];
     feeConfig: {
         type: string;
         value: number;
@@ -89,10 +106,28 @@ function readXsrfToken(): string {
 }
 
 const steps = [
-    { id: 1, label: 'Detail Pesanan' },
-    { id: 2, label: 'Pengambilan / Pengiriman' },
-    { id: 3, label: 'Pembayaran & Konfirmasi' },
+    { id: 1, label: 'Detail Pesanan', icon: CakeSlice },
+    { id: 2, label: 'Pengambilan / Pengiriman', icon: Truck },
+    { id: 3, label: 'Pembayaran & Konfirmasi', icon: CreditCard },
 ] as const;
+
+function parseLocalYmd(ymd: string): Date | undefined {
+    const parts = ymd.split('-').map(Number);
+
+    if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+        return undefined;
+    }
+
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function formatLocalYmd(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+}
 
 export default function OrderCreate({
     cake,
@@ -100,12 +135,34 @@ export default function OrderCreate({
     timeSlots,
     earliestDate,
     earliestDateLabel,
+    unavailableDates = [],
     feeConfig,
     customer,
 }: Props) {
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [stepError, setStepError] = useState<string | null>(null);
     const [previewRetryKey, setPreviewRetryKey] = useState(0);
+
+    const earliestDateObj = useMemo(
+        () => parseLocalYmd(earliestDate),
+        [earliestDate],
+    );
+    const disabledCalendarDates = useMemo(() => {
+        const disabledList: ({ before: Date } | Date)[] = [];
+
+        if (earliestDateObj) {
+            disabledList.push({ before: earliestDateObj });
+        }
+
+        for (const dateString of unavailableDates) {
+            const parsed = parseLocalYmd(dateString);
+            if (parsed) {
+                disabledList.push(parsed);
+            }
+        }
+
+        return disabledList;
+    }, [earliestDateObj, unavailableDates]);
 
     const form = useForm<{
         cake_id: number;
@@ -387,10 +444,10 @@ export default function OrderCreate({
         <>
             <Head title={`Pesan ${cake.name} — TBloom Cake`} />
 
-            <div className="min-h-screen bg-background text-foreground">
+            <div className="flex min-h-screen flex-col bg-background text-foreground">
                 <PublicHeader />
 
-                <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+                <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
                     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                         <Button asChild variant="outline" size="sm">
                             <Link href={cakesRoutes.show({ cake: cake.slug })}>
@@ -411,85 +468,200 @@ export default function OrderCreate({
 
                     <nav
                         aria-label="Tahapan pemesanan"
-                        className="mb-8 grid gap-3 sm:grid-cols-3"
+                        className="mx-auto mb-8 max-w-2xl"
                     >
-                        {steps.map((item) => {
-                            const active = step === item.id;
-                            const done = step > item.id;
-                            const content = (
-                                <>
-                                    <span
+                        <ol className="grid w-full grid-cols-3">
+                            {steps.map((item, index) => {
+                                const active = step === item.id;
+                                const done = step > item.id;
+                                const isLast = index === steps.length - 1;
+                                const StepIcon = item.icon;
+
+                                return (
+                                    <li
+                                        key={item.id}
+                                        aria-current={
+                                            active ? 'step' : undefined
+                                        }
                                         className={cn(
-                                            'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
-                                            active || done
-                                                ? 'bg-primary text-primary-foreground'
-                                                : 'bg-muted text-muted-foreground',
+                                            'relative flex flex-col items-center text-center',
+                                            !isLast &&
+                                                "after:absolute after:top-5 after:left-[calc(50%+1.75rem)] after:h-1 after:w-[calc(100%-3.5rem)] after:rounded-full after:border-b-4 after:content-[''] lg:after:top-6 lg:after:left-[calc(50%+2.25rem)] lg:after:w-[calc(100%-4.5rem)]",
+                                            !isLast &&
+                                                (done
+                                                    ? 'after:border-primary'
+                                                    : 'after:border-border'),
                                         )}
                                     >
                                         {done ? (
-                                            <Check className="size-4" />
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setStepError(null);
+                                                    setStep(item.id);
+                                                }}
+                                                title={`Kembali ke ${item.label}`}
+                                                className="relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:size-12"
+                                            >
+                                                <Check
+                                                    aria-hidden="true"
+                                                    className="size-5"
+                                                />
+                                            </button>
                                         ) : (
-                                            item.id
+                                            <span
+                                                className={cn(
+                                                    'relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full transition-colors lg:size-12',
+                                                    active
+                                                        ? 'bg-primary text-primary-foreground ring-4 ring-primary/20'
+                                                        : 'bg-muted text-muted-foreground',
+                                                )}
+                                            >
+                                                <StepIcon
+                                                    aria-hidden="true"
+                                                    className="size-5"
+                                                />
+                                            </span>
                                         )}
-                                    </span>
-                                    <div className="min-w-0">
-                                        <p className="text-xs text-muted-foreground">
-                                            Tahap {item.id}
-                                        </p>
-                                        <p className="truncate text-sm font-semibold">
-                                            {item.label}
-                                        </p>
-                                    </div>
-                                </>
-                            );
 
-                            if (done) {
-                                return (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => {
-                                            setStepError(null);
-                                            setStep(item.id);
-                                        }}
-                                        className="flex items-center gap-3 rounded-xl border border-border bg-secondary/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-secondary"
-                                    >
-                                        {content}
-                                    </button>
+                                        <div className="mt-2.5 px-1">
+                                            <p className="type-meta type-numeral text-muted-foreground">
+                                                Tahap {item.id}
+                                            </p>
+                                            <p
+                                                className={cn(
+                                                    'text-xs leading-snug font-semibold sm:text-sm',
+                                                    active || done
+                                                        ? 'text-foreground'
+                                                        : 'text-muted-foreground',
+                                                )}
+                                            >
+                                                {item.label}
+                                            </p>
+                                        </div>
+                                    </li>
                                 );
-                            }
-
-                            return (
-                                <div
-                                    key={item.id}
-                                    aria-current={active ? 'step' : undefined}
-                                    className={cn(
-                                        'flex items-center gap-3 rounded-xl border p-4 transition-colors',
-                                        active
-                                            ? 'border-primary bg-card shadow-xs'
-                                            : 'border-border/70 bg-card/60 opacity-75',
-                                    )}
-                                >
-                                    {content}
-                                </div>
-                            );
-                        })}
+                            })}
+                        </ol>
                     </nav>
 
-                    <div className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-xs lg:hidden">
-                        <div className="min-w-0">
-                            <p className="type-meta truncate text-muted-foreground">
-                                {cake.name}
-                            </p>
-                            <p className="type-meta text-muted-foreground">
-                                {loadingPreview
-                                    ? 'Menghitung total...'
-                                    : 'Estimasi Total'}
-                            </p>
-                        </div>
-                        <span className="type-numeral text-lg font-bold text-primary">
-                            {formatRupiah(pricing.total_price)}
-                        </span>
+                    <div className="mb-5 lg:hidden">
+                        <Drawer>
+                            <DrawerTrigger asChild>
+                                <button
+                                    type="button"
+                                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 text-left transition-colors hover:border-primary/45"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="type-meta truncate text-muted-foreground">
+                                            {cake.name}
+                                        </p>
+                                        <p className="type-meta inline-flex items-center gap-1 text-muted-foreground">
+                                            <span>
+                                                {loadingPreview
+                                                    ? 'Menghitung total...'
+                                                    : 'Estimasi Total • Ketuk rincian'}
+                                            </span>
+                                            <ChevronUp
+                                                aria-hidden="true"
+                                                className="size-3.5"
+                                            />
+                                        </p>
+                                    </div>
+                                    <span className="type-numeral text-lg font-bold text-primary">
+                                        {formatRupiah(pricing.total_price)}
+                                    </span>
+                                </button>
+                            </DrawerTrigger>
+                            <DrawerContent>
+                                <DrawerHeader>
+                                    <DrawerTitle>
+                                        Ringkasan Harga — {cake.name}
+                                    </DrawerTitle>
+                                    <DrawerDescription>
+                                        Rincian estimasi biaya berdasarkan opsi
+                                        yang Anda pilih.
+                                    </DrawerDescription>
+                                </DrawerHeader>
+                                <div className="space-y-2.5 px-5 py-3 text-sm">
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Harga Dasar
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {formatRupiah(pricing.base_price)}
+                                        </span>
+                                    </div>
+                                    {pricing.size_price > 0 && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">
+                                                Tambahan Ukuran
+                                            </span>
+                                            <span className="font-medium tabular-nums">
+                                                {formatRupiah(
+                                                    pricing.size_price,
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {pricing.flavor_price > 0 && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">
+                                                Tambahan Rasa
+                                            </span>
+                                            <span className="font-medium tabular-nums">
+                                                {formatRupiah(
+                                                    pricing.flavor_price,
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {pricing.filling_price > 0 && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">
+                                                Tambahan Isian
+                                            </span>
+                                            <span className="font-medium tabular-nums">
+                                                {formatRupiah(
+                                                    pricing.filling_price,
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {form.data.payment_method ===
+                                        'midtrans' && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">
+                                                Biaya Layanan Pembayaran Online
+                                            </span>
+                                            <span className="font-medium tabular-nums">
+                                                {formatRupiah(
+                                                    pricing.payment_fee,
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
+                                    <div className="flex items-baseline justify-between border-t border-border pt-3">
+                                        <span className="font-semibold">
+                                            Total Pembayaran
+                                        </span>
+                                        <span className="text-xl font-bold text-primary tabular-nums">
+                                            {formatRupiah(pricing.total_price)}
+                                        </span>
+                                    </div>
+                                </div>
+                                <DrawerFooter>
+                                    <DrawerClose asChild>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                        >
+                                            Tutup Ringkasan
+                                        </Button>
+                                    </DrawerClose>
+                                </DrawerFooter>
+                            </DrawerContent>
+                        </Drawer>
                     </div>
 
                     <div className="grid gap-8 lg:grid-cols-3">
@@ -507,733 +679,876 @@ export default function OrderCreate({
                                 </div>
                             )}
 
-                            {step === 1 && (
-                                <div className="space-y-6">
-                                    <div className="space-y-1">
-                                        <h2 className="type-section-title">
-                                            Tahap 1: Detail Pesanan
-                                        </h2>
-                                        <p className="type-numeral text-sm leading-relaxed text-muted-foreground">
-                                            Tentukan tanggal dibutuhkan (min. H-
-                                            {cake.minimum_order_days} WIB
-                                            {earliestDateLabel
-                                                ? `, paling cepat ${earliestDateLabel}`
-                                                : ''}
-                                            ) dan personalisasi kue Anda.
-                                        </p>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label htmlFor="required_date">
-                                            Tanggal Kue Dibutuhkan
-                                        </Label>
-                                        <Input
-                                            id="required_date"
-                                            type="date"
-                                            min={earliestDate}
-                                            aria-invalid={Boolean(
-                                                form.errors.required_date,
-                                            )}
-                                            aria-describedby={
-                                                form.errors.required_date
-                                                    ? 'required_date-error'
-                                                    : undefined
-                                            }
-                                            value={form.data.required_date}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'required_date',
-                                                    e.target.value,
-                                                )
-                                            }
-                                        />
-                                        <InputError
-                                            id="required_date-error"
-                                            message={form.errors.required_date}
-                                        />
-                                        {loadingPreview && (
-                                            <p className="type-meta text-muted-foreground">
-                                                Memeriksa ketersediaan tanggal
-                                                &amp; menghitung harga...
+                            <AnimatePresence mode="wait">
+                                {step === 1 && (
+                                    <motion.div
+                                        key="step-1"
+                                        initial={{ opacity: 0, y: 8 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -6 }}
+                                        transition={{ duration: 0.16 }}
+                                        className="space-y-6"
+                                    >
+                                        <div className="space-y-1">
+                                            <h2 className="type-section-title">
+                                                Tahap 1: Detail Pesanan
+                                            </h2>
+                                            <p className="type-numeral text-sm leading-relaxed text-muted-foreground">
+                                                Pilih tanggal acara (pesan
+                                                minimal{' '}
+                                                {cake.minimum_order_days} hari
+                                                sebelumnya
+                                                {earliestDateLabel
+                                                    ? `, paling cepat ${earliestDateLabel}`
+                                                    : ''}
+                                                ) dan sesuaikan detail kue Anda.
                                             </p>
-                                        )}
-                                        {!loadingPreview && previewError && (
-                                            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-destructive">
-                                                <span className="flex items-center gap-1.5">
-                                                    <AlertCircle
-                                                        aria-hidden="true"
-                                                        className="size-3.5"
+                                        </div>
+
+                                        <div className="grid gap-6 md:grid-cols-[auto_1fr] md:items-start">
+                                            <div className="w-fit space-y-2">
+                                                <Label htmlFor="required_date">
+                                                    Tanggal Kue Dibutuhkan
+                                                </Label>
+                                                <Calendar
+                                                    mode="single"
+                                                    selected={parseLocalYmd(
+                                                        form.data.required_date,
+                                                    )}
+                                                    defaultMonth={
+                                                        parseLocalYmd(
+                                                            form.data
+                                                                .required_date,
+                                                        ) ?? earliestDateObj
+                                                    }
+                                                    disabled={
+                                                        disabledCalendarDates
+                                                    }
+                                                    onSelect={(selected) => {
+                                                        if (selected) {
+                                                            form.setData(
+                                                                'required_date',
+                                                                formatLocalYmd(
+                                                                    selected,
+                                                                ),
+                                                            );
+                                                        }
+                                                    }}
+                                                    className="w-fit"
+                                                />
+                                                <input
+                                                    id="required_date"
+                                                    type="hidden"
+                                                    value={
+                                                        form.data.required_date
+                                                    }
+                                                />
+                                                <div className="min-h-5 w-0 min-w-full space-y-1">
+                                                    <InputError
+                                                        id="required_date-error"
+                                                        message={
+                                                            form.errors
+                                                                .required_date
+                                                        }
                                                     />
-                                                    <span>{previewError}</span>
-                                                </span>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        setPreviewRetryKey(
-                                                            (prev) => prev + 1,
+                                                    {loadingPreview && (
+                                                        <p className="type-meta text-muted-foreground">
+                                                            Memeriksa
+                                                            ketersediaan...
+                                                        </p>
+                                                    )}
+                                                    {!loadingPreview &&
+                                                        previewError && (
+                                                            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-destructive">
+                                                                <span className="flex items-center gap-1.5">
+                                                                    <AlertCircle
+                                                                        aria-hidden="true"
+                                                                        className="size-3.5 shrink-0"
+                                                                    />
+                                                                    <span>
+                                                                        {
+                                                                            previewError
+                                                                        }
+                                                                    </span>
+                                                                </span>
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() =>
+                                                                        setPreviewRetryKey(
+                                                                            (
+                                                                                prev,
+                                                                            ) =>
+                                                                                prev +
+                                                                                1,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Coba Lagi
+                                                                </Button>
+                                                            </div>
+                                                        )}
+                                                    {!loadingPreview &&
+                                                        !previewError &&
+                                                        preview?.date
+                                                            .message && (
+                                                            <p
+                                                                className={cn(
+                                                                    'flex items-center gap-1.5 text-xs font-medium',
+                                                                    preview.date
+                                                                        .available
+                                                                        ? 'text-primary'
+                                                                        : 'text-destructive',
+                                                                )}
+                                                            >
+                                                                {preview.date
+                                                                    .available ? (
+                                                                    <CheckCircle2
+                                                                        aria-hidden="true"
+                                                                        className="size-3.5 shrink-0"
+                                                                    />
+                                                                ) : (
+                                                                    <AlertCircle
+                                                                        aria-hidden="true"
+                                                                        className="size-3.5 shrink-0"
+                                                                    />
+                                                                )}
+                                                                <span>
+                                                                    {
+                                                                        preview
+                                                                            .date
+                                                                            .message
+                                                                    }
+                                                                </span>
+                                                            </p>
+                                                        )}
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-5">
+                                                {cake.sizes.length > 0 && (
+                                                    <div className="space-y-2">
+                                                        <Label>
+                                                            Ukuran Kue
+                                                        </Label>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {cake.sizes.map(
+                                                                (size) => (
+                                                                    <Button
+                                                                        key={
+                                                                            size.id
+                                                                        }
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        className="type-numeral"
+                                                                        variant={
+                                                                            form
+                                                                                .data
+                                                                                .size_id ===
+                                                                            size.id
+                                                                                ? 'default'
+                                                                                : 'outline'
+                                                                        }
+                                                                        onClick={() =>
+                                                                            form.setData(
+                                                                                'size_id',
+                                                                                size.id,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            size.name
+                                                                        }
+                                                                        {size.additional_price >
+                                                                            0 &&
+                                                                            ` (+${formatRupiah(size.additional_price)})`}
+                                                                    </Button>
+                                                                ),
+                                                            )}
+                                                        </div>
+                                                        <InputError
+                                                            message={
+                                                                form.errors
+                                                                    .size_id
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
+
+                                                {cake.flavors.length > 0 && (
+                                                    <div className="space-y-2">
+                                                        <Label>Rasa Kue</Label>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {cake.flavors.map(
+                                                                (flavor) => (
+                                                                    <Button
+                                                                        key={
+                                                                            flavor.id
+                                                                        }
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        className="type-numeral"
+                                                                        variant={
+                                                                            form
+                                                                                .data
+                                                                                .flavor_id ===
+                                                                            flavor.id
+                                                                                ? 'default'
+                                                                                : 'outline'
+                                                                        }
+                                                                        onClick={() =>
+                                                                            form.setData(
+                                                                                'flavor_id',
+                                                                                flavor.id,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            flavor.name
+                                                                        }
+                                                                        {flavor.additional_price >
+                                                                            0 &&
+                                                                            ` (+${formatRupiah(flavor.additional_price)})`}
+                                                                    </Button>
+                                                                ),
+                                                            )}
+                                                        </div>
+                                                        <InputError
+                                                            message={
+                                                                form.errors
+                                                                    .flavor_id
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
+
+                                                {cake.fillings.length > 0 && (
+                                                    <div className="space-y-2">
+                                                        <Label>Isian Kue</Label>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {cake.fillings.map(
+                                                                (filling) => (
+                                                                    <Button
+                                                                        key={
+                                                                            filling.id
+                                                                        }
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        className="type-numeral"
+                                                                        variant={
+                                                                            form
+                                                                                .data
+                                                                                .filling_id ===
+                                                                            filling.id
+                                                                                ? 'default'
+                                                                                : 'outline'
+                                                                        }
+                                                                        onClick={() =>
+                                                                            form.setData(
+                                                                                'filling_id',
+                                                                                filling.id,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            filling.name
+                                                                        }
+                                                                        {filling.additional_price >
+                                                                            0 &&
+                                                                            ` (+${formatRupiah(filling.additional_price)})`}
+                                                                    </Button>
+                                                                ),
+                                                            )}
+                                                        </div>
+                                                        <InputError
+                                                            message={
+                                                                form.errors
+                                                                    .filling_id
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="grid gap-4 sm:grid-cols-2">
+                                            <div className="space-y-2">
+                                                <Label htmlFor="recipient_name">
+                                                    Nama Penerima
+                                                </Label>
+                                                <Input
+                                                    id="recipient_name"
+                                                    aria-invalid={Boolean(
+                                                        form.errors
+                                                            .recipient_name,
+                                                    )}
+                                                    aria-describedby={
+                                                        form.errors
+                                                            .recipient_name
+                                                            ? 'recipient_name-error'
+                                                            : undefined
+                                                    }
+                                                    value={
+                                                        form.data.recipient_name
+                                                    }
+                                                    onChange={(e) =>
+                                                        form.setData(
+                                                            'recipient_name',
+                                                            e.target.value,
                                                         )
                                                     }
-                                                >
-                                                    Coba Lagi
-                                                </Button>
+                                                    placeholder="Contoh: Nadira Putri"
+                                                />
+                                                <InputError
+                                                    id="recipient_name-error"
+                                                    message={
+                                                        form.errors
+                                                            .recipient_name
+                                                    }
+                                                />
                                             </div>
-                                        )}
-                                        {!loadingPreview &&
-                                            !previewError &&
-                                            preview?.date.message && (
-                                                <p
-                                                    className={cn(
-                                                        'flex items-center gap-1.5 text-xs font-medium',
-                                                        preview.date.available
-                                                            ? 'text-primary'
-                                                            : 'text-destructive',
+
+                                            <div className="space-y-2">
+                                                <Label htmlFor="recipient_age">
+                                                    Umur Penerima (Opsional)
+                                                </Label>
+                                                <Input
+                                                    id="recipient_age"
+                                                    type="number"
+                                                    min={1}
+                                                    max={150}
+                                                    aria-invalid={Boolean(
+                                                        form.errors
+                                                            .recipient_age,
                                                     )}
-                                                >
-                                                    {preview.date.available ? (
-                                                        <CheckCircle2
-                                                            aria-hidden="true"
-                                                            className="size-3.5"
-                                                        />
-                                                    ) : (
-                                                        <AlertCircle
-                                                            aria-hidden="true"
-                                                            className="size-3.5"
-                                                        />
-                                                    )}
-                                                    <span>
-                                                        {preview.date.message}
-                                                    </span>
+                                                    aria-describedby={
+                                                        form.errors
+                                                            .recipient_age
+                                                            ? 'recipient_age-error'
+                                                            : undefined
+                                                    }
+                                                    value={
+                                                        form.data.recipient_age
+                                                    }
+                                                    onChange={(e) =>
+                                                        form.setData(
+                                                            'recipient_age',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="Kosongkan jika bukan acara ulang tahun"
+                                                />
+                                                <InputError
+                                                    id="recipient_age-error"
+                                                    message={
+                                                        form.errors
+                                                            .recipient_age
+                                                    }
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="cake_message">
+                                                Tulisan di Atas Kue
+                                            </Label>
+                                            <Input
+                                                id="cake_message"
+                                                value={form.data.cake_message}
+                                                onChange={(e) =>
+                                                    form.setData(
+                                                        'cake_message',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Contoh: Happy 23rd Birthday Nadira!"
+                                            />
+                                            <InputError
+                                                message={
+                                                    form.errors.cake_message
+                                                }
+                                            />
+                                        </div>
+
+                                        {cake.allow_image_upload && (
+                                            <div className="space-y-2">
+                                                <Label htmlFor="uploaded_image">
+                                                    Foto Contoh Desain
+                                                    (Opsional)
+                                                </Label>
+                                                <Input
+                                                    id="uploaded_image"
+                                                    type="file"
+                                                    accept="image/jpeg,image/png,image/webp"
+                                                    onChange={(e) =>
+                                                        form.setData(
+                                                            'uploaded_image',
+                                                            e.target
+                                                                .files?.[0] ??
+                                                                null,
+                                                        )
+                                                    }
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    Format JPG, PNG, atau WebP
+                                                    dengan ukuran maksimal 2 MB.
                                                 </p>
-                                            )}
-                                    </div>
-
-                                    {cake.sizes.length > 0 && (
-                                        <div className="space-y-2">
-                                            <Label>Ukuran Kue</Label>
-                                            <div className="flex flex-wrap gap-2">
-                                                {cake.sizes.map((size) => (
-                                                    <Button
-                                                        key={size.id}
-                                                        type="button"
-                                                        size="sm"
-                                                        className="type-numeral"
-                                                        variant={
-                                                            form.data
-                                                                .size_id ===
-                                                            size.id
-                                                                ? 'default'
-                                                                : 'outline'
-                                                        }
-                                                        onClick={() =>
-                                                            form.setData(
-                                                                'size_id',
-                                                                size.id,
-                                                            )
-                                                        }
-                                                    >
-                                                        {size.name}
-                                                        {size.additional_price >
-                                                            0 &&
-                                                            ` (+${formatRupiah(size.additional_price)})`}
-                                                    </Button>
-                                                ))}
-                                            </div>
-                                            <InputError
-                                                message={form.errors.size_id}
-                                            />
-                                        </div>
-                                    )}
-
-                                    {cake.flavors.length > 0 && (
-                                        <div className="space-y-2">
-                                            <Label>Rasa Kue (Flavor)</Label>
-                                            <div className="flex flex-wrap gap-2">
-                                                {cake.flavors.map((flavor) => (
-                                                    <Button
-                                                        key={flavor.id}
-                                                        type="button"
-                                                        size="sm"
-                                                        className="type-numeral"
-                                                        variant={
-                                                            form.data
-                                                                .flavor_id ===
-                                                            flavor.id
-                                                                ? 'default'
-                                                                : 'outline'
-                                                        }
-                                                        onClick={() =>
-                                                            form.setData(
-                                                                'flavor_id',
-                                                                flavor.id,
-                                                            )
-                                                        }
-                                                    >
-                                                        {flavor.name}
-                                                        {flavor.additional_price >
-                                                            0 &&
-                                                            ` (+${formatRupiah(flavor.additional_price)})`}
-                                                    </Button>
-                                                ))}
-                                            </div>
-                                            <InputError
-                                                message={form.errors.flavor_id}
-                                            />
-                                        </div>
-                                    )}
-
-                                    {cake.fillings.length > 0 && (
-                                        <div className="space-y-2">
-                                            <Label>Isian (Filling)</Label>
-                                            <div className="flex flex-wrap gap-2">
-                                                {cake.fillings.map(
-                                                    (filling) => (
-                                                        <Button
-                                                            key={filling.id}
-                                                            type="button"
-                                                            size="sm"
-                                                            className="type-numeral"
-                                                            variant={
-                                                                form.data
-                                                                    .filling_id ===
-                                                                filling.id
-                                                                    ? 'default'
-                                                                    : 'outline'
+                                                {imagePreviewUrl && (
+                                                    <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-2.5">
+                                                        <img
+                                                            src={
+                                                                imagePreviewUrl
                                                             }
+                                                            alt="Pratinjau foto referensi"
+                                                            className="size-14 rounded-md object-cover"
+                                                        />
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="truncate text-xs font-medium">
+                                                                {
+                                                                    form.data
+                                                                        .uploaded_image
+                                                                        ?.name
+                                                                }
+                                                            </p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                Siap diunggah
+                                                                bersama pesanan
+                                                            </p>
+                                                        </div>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            aria-label="Hapus foto referensi"
                                                             onClick={() =>
                                                                 form.setData(
-                                                                    'filling_id',
-                                                                    filling.id,
+                                                                    'uploaded_image',
+                                                                    null,
                                                                 )
                                                             }
                                                         >
-                                                            {filling.name}
-                                                            {filling.additional_price >
-                                                                0 &&
-                                                                ` (+${formatRupiah(filling.additional_price)})`}
+                                                            <X className="size-4" />
                                                         </Button>
-                                                    ),
-                                                )}
-                                            </div>
-                                            <InputError
-                                                message={form.errors.filling_id}
-                                            />
-                                        </div>
-                                    )}
-
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="recipient_name">
-                                                Nama Penerima
-                                            </Label>
-                                            <Input
-                                                id="recipient_name"
-                                                aria-invalid={Boolean(
-                                                    form.errors.recipient_name,
-                                                )}
-                                                aria-describedby={
-                                                    form.errors.recipient_name
-                                                        ? 'recipient_name-error'
-                                                        : undefined
-                                                }
-                                                value={form.data.recipient_name}
-                                                onChange={(e) =>
-                                                    form.setData(
-                                                        'recipient_name',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                placeholder="Contoh: Nadira Putri"
-                                            />
-                                            <InputError
-                                                id="recipient_name-error"
-                                                message={
-                                                    form.errors.recipient_name
-                                                }
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label htmlFor="recipient_age">
-                                                Umur Penerima (Opsional)
-                                            </Label>
-                                            <Input
-                                                id="recipient_age"
-                                                type="number"
-                                                min={1}
-                                                max={150}
-                                                aria-invalid={Boolean(
-                                                    form.errors.recipient_age,
-                                                )}
-                                                aria-describedby={
-                                                    form.errors.recipient_age
-                                                        ? 'recipient_age-error'
-                                                        : undefined
-                                                }
-                                                value={form.data.recipient_age}
-                                                onChange={(e) =>
-                                                    form.setData(
-                                                        'recipient_age',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                placeholder="Kosongkan jika bukan acara ulang tahun"
-                                            />
-                                            <InputError
-                                                id="recipient_age-error"
-                                                message={
-                                                    form.errors.recipient_age
-                                                }
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label htmlFor="cake_message">
-                                            Tulisan di Atas Kue
-                                        </Label>
-                                        <Input
-                                            id="cake_message"
-                                            value={form.data.cake_message}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'cake_message',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="Contoh: Happy 23rd Birthday Nadira!"
-                                        />
-                                        <InputError
-                                            message={form.errors.cake_message}
-                                        />
-                                    </div>
-
-                                    {cake.allow_image_upload && (
-                                        <div className="space-y-2">
-                                            <Label htmlFor="uploaded_image">
-                                                Upload Foto Referensi (Opsional)
-                                            </Label>
-                                            <Input
-                                                id="uploaded_image"
-                                                type="file"
-                                                accept="image/jpeg,image/png,image/webp"
-                                                onChange={(e) =>
-                                                    form.setData(
-                                                        'uploaded_image',
-                                                        e.target.files?.[0] ??
-                                                            null,
-                                                    )
-                                                }
-                                            />
-                                            <p className="text-xs text-muted-foreground">
-                                                Format JPG, PNG, atau WebP
-                                                dengan ukuran maksimal 2 MB.
-                                            </p>
-                                            {imagePreviewUrl && (
-                                                <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-2.5">
-                                                    <img
-                                                        src={imagePreviewUrl}
-                                                        alt="Pratinjau foto referensi"
-                                                        className="size-14 rounded-md object-cover"
-                                                    />
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="truncate text-xs font-medium">
-                                                            {
-                                                                form.data
-                                                                    .uploaded_image
-                                                                    ?.name
-                                                            }
-                                                        </p>
-                                                        <p className="text-xs text-muted-foreground">
-                                                            Siap diunggah
-                                                            bersama pesanan
-                                                        </p>
                                                     </div>
+                                                )}
+                                                <InputError
+                                                    message={
+                                                        form.errors
+                                                            .uploaded_image
+                                                    }
+                                                />
+                                            </div>
+                                        )}
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="special_notes">
+                                                Catatan Khusus (Opsional)
+                                            </Label>
+                                            <Textarea
+                                                id="special_notes"
+                                                rows={3}
+                                                value={form.data.special_notes}
+                                                onChange={(e) =>
+                                                    form.setData(
+                                                        'special_notes',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Tuliskan permintaan warna pita/tulisan, lilin, atau catatan lain (persetujuan di tangan penjual)."
+                                            />
+                                            <InputError
+                                                message={
+                                                    form.errors.special_notes
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="flex justify-end pt-2">
+                                            <Button
+                                                type="button"
+                                                size="lg"
+                                                onClick={handleNextFromStep1}
+                                            >
+                                                Selanjutnya
+                                            </Button>
+                                        </div>
+                                    </motion.div>
+                                )}
+
+                                {step === 2 && (
+                                    <motion.div
+                                        key="step-2"
+                                        initial={{ opacity: 0, y: 8 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -6 }}
+                                        transition={{ duration: 0.16 }}
+                                        className="space-y-6"
+                                    >
+                                        <div className="space-y-1">
+                                            <h2 className="type-section-title">
+                                                Tahap 2: Pengambilan /
+                                                Pengiriman
+                                            </h2>
+                                            <p className="text-sm leading-relaxed text-muted-foreground">
+                                                Pilih cara mengambil atau
+                                                menerima kue dan jamnya pada
+                                                tanggal{' '}
+                                                <strong className="type-numeral">
+                                                    {form.data.required_date}
+                                                </strong>
+                                                .
+                                            </p>
+                                        </div>
+
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <button
+                                                type="button"
+                                                aria-pressed={
+                                                    form.data
+                                                        .fulfillment_method ===
+                                                    'pickup'
+                                                }
+                                                onClick={() =>
+                                                    handleFulfillmentChange(
+                                                        'pickup',
+                                                    )
+                                                }
+                                                className={cn(
+                                                    'rounded-xl border p-4 text-left transition-colors',
+                                                    form.data
+                                                        .fulfillment_method ===
+                                                        'pickup'
+                                                        ? 'border-primary bg-secondary'
+                                                        : 'border-border hover:bg-muted/50',
+                                                )}
+                                            >
+                                                <p className="font-semibold">
+                                                    Ambil Sendiri di Toko
+                                                </p>
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    Ambil langsung di toko
+                                                    TBloom sesuai jam pilihan
+                                                    Anda (bisa bayar tunai di
+                                                    toko atau bayar online).
+                                                    Alamat toko dikirim setelah
+                                                    pesanan dibuat.
+                                                </p>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                aria-pressed={
+                                                    form.data
+                                                        .fulfillment_method ===
+                                                    'delivery'
+                                                }
+                                                onClick={() =>
+                                                    handleFulfillmentChange(
+                                                        'delivery',
+                                                    )
+                                                }
+                                                className={cn(
+                                                    'rounded-xl border p-4 text-left transition-colors',
+                                                    form.data
+                                                        .fulfillment_method ===
+                                                        'delivery'
+                                                        ? 'border-primary bg-secondary'
+                                                        : 'border-border hover:bg-muted/50',
+                                                )}
+                                            >
+                                                <p className="font-semibold">
+                                                    Diantar ke Alamat
+                                                </p>
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    Kue diantar ke alamat Anda
+                                                    (pembayaran wajib secara
+                                                    online).
+                                                </p>
+                                            </button>
+                                        </div>
+
+                                        {form.data.fulfillment_method ===
+                                            'delivery' && (
+                                            <div className="space-y-2">
+                                                <Label htmlFor="delivery_address">
+                                                    Alamat Pengiriman Lengkap
+                                                </Label>
+                                                <Textarea
+                                                    id="delivery_address"
+                                                    rows={3}
+                                                    value={
+                                                        form.data
+                                                            .delivery_address
+                                                    }
+                                                    onChange={(e) =>
+                                                        form.setData(
+                                                            'delivery_address',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="Jalan, nomor rumah, patokan, kecamatan..."
+                                                />
+                                                <InputError
+                                                    message={
+                                                        form.errors
+                                                            .delivery_address
+                                                    }
+                                                />
+                                            </div>
+                                        )}
+
+                                        <div className="space-y-2">
+                                            <Label>
+                                                Pilih Jam Pengambilan /
+                                                Pengiriman
+                                            </Label>
+                                            <div className="flex flex-wrap gap-2">
+                                                {timeSlots.map((slot) => (
                                                     <Button
+                                                        key={slot.id}
                                                         type="button"
-                                                        variant="ghost"
                                                         size="sm"
-                                                        aria-label="Hapus foto referensi"
+                                                        className="type-numeral"
+                                                        variant={
+                                                            form.data
+                                                                .delivery_time ===
+                                                            slot.label
+                                                                ? 'default'
+                                                                : 'outline'
+                                                        }
                                                         onClick={() =>
                                                             form.setData(
-                                                                'uploaded_image',
-                                                                null,
+                                                                'delivery_time',
+                                                                slot.label,
                                                             )
                                                         }
                                                     >
-                                                        <X className="size-4" />
+                                                        {slot.label}
                                                     </Button>
-                                                </div>
-                                            )}
+                                                ))}
+                                            </div>
                                             <InputError
                                                 message={
-                                                    form.errors.uploaded_image
+                                                    form.errors.delivery_time
                                                 }
                                             />
                                         </div>
-                                    )}
 
-                                    <div className="space-y-2">
-                                        <Label htmlFor="special_notes">
-                                            Catatan Khusus (Opsional)
-                                        </Label>
-                                        <Textarea
-                                            id="special_notes"
-                                            rows={3}
-                                            value={form.data.special_notes}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'special_notes',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="Tuliskan permintaan warna pita/tulisan, lilin, atau catatan lain (persetujuan di tangan penjual)."
-                                        />
-                                        <InputError
-                                            message={form.errors.special_notes}
-                                        />
-                                    </div>
+                                        <div className="flex justify-between pt-2">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="lg"
+                                                onClick={() => {
+                                                    setStepError(null);
+                                                    setStep(1);
+                                                }}
+                                            >
+                                                Kembali
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="lg"
+                                                onClick={handleNextFromStep2}
+                                            >
+                                                Selanjutnya
+                                            </Button>
+                                        </div>
+                                    </motion.div>
+                                )}
 
-                                    <div className="flex justify-end pt-2">
-                                        <Button
-                                            type="button"
-                                            size="lg"
-                                            onClick={handleNextFromStep1}
-                                        >
-                                            Selanjutnya
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {step === 2 && (
-                                <div className="space-y-6">
-                                    <div className="space-y-1">
-                                        <h2 className="type-section-title">
-                                            Tahap 2: Pengambilan / Pengiriman
-                                        </h2>
-                                        <p className="text-sm leading-relaxed text-muted-foreground">
-                                            Pilih cara penerimaan kue dan slot
-                                            jam pada tanggal{' '}
-                                            <strong className="type-numeral">
-                                                {form.data.required_date}
-                                            </strong>
-                                            .
-                                        </p>
-                                    </div>
-
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        <button
-                                            type="button"
-                                            aria-pressed={
-                                                form.data.fulfillment_method ===
-                                                'pickup'
-                                            }
-                                            onClick={() =>
-                                                handleFulfillmentChange(
-                                                    'pickup',
-                                                )
-                                            }
-                                            className={cn(
-                                                'rounded-xl border p-4 text-left transition-colors',
-                                                form.data.fulfillment_method ===
-                                                    'pickup'
-                                                    ? 'border-primary bg-secondary'
-                                                    : 'border-border hover:bg-muted/50',
-                                            )}
-                                        >
-                                            <p className="font-semibold">
-                                                Pickup (Ambil di Toko)
+                                {step === 3 && (
+                                    <motion.div
+                                        key="step-3"
+                                        initial={{ opacity: 0, y: 8 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -6 }}
+                                        transition={{ duration: 0.16 }}
+                                        className="space-y-6"
+                                    >
+                                        <div className="space-y-1">
+                                            <h2 className="type-section-title">
+                                                Tahap 3: Pembayaran &amp;
+                                                Konfirmasi
+                                            </h2>
+                                            <p className="text-sm leading-relaxed text-muted-foreground">
+                                                Pilih metode pembayaran dan
+                                                periksa kembali seluruh detail
+                                                pesanan Anda.
                                             </p>
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                Ambil langsung di toko TBloom
-                                                sesuai slot jam (mendukung Cash
-                                                maupun Midtrans). Lokasi &amp;
-                                                panduan pengambilan diberikan
-                                                setelah pesanan dibuat.
-                                            </p>
-                                        </button>
+                                        </div>
 
-                                        <button
-                                            type="button"
-                                            aria-pressed={
-                                                form.data.fulfillment_method ===
-                                                'delivery'
-                                            }
-                                            onClick={() =>
-                                                handleFulfillmentChange(
-                                                    'delivery',
-                                                )
-                                            }
-                                            className={cn(
-                                                'rounded-xl border p-4 text-left transition-colors',
-                                                form.data.fulfillment_method ===
-                                                    'delivery'
-                                                    ? 'border-primary bg-secondary'
-                                                    : 'border-border hover:bg-muted/50',
-                                            )}
-                                        >
-                                            <p className="font-semibold">
-                                                Delivery (Pengiriman)
-                                            </p>
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                Dikirim ke alamat tujuan. Hanya
-                                                mendukung pembayaran Midtrans.
-                                            </p>
-                                        </button>
-                                    </div>
-
-                                    {form.data.fulfillment_method ===
-                                        'delivery' && (
-                                        <div className="space-y-2">
-                                            <Label htmlFor="delivery_address">
-                                                Alamat Pengiriman Lengkap
-                                            </Label>
-                                            <Textarea
-                                                id="delivery_address"
-                                                rows={3}
-                                                value={
-                                                    form.data.delivery_address
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <button
+                                                type="button"
+                                                aria-pressed={
+                                                    form.data.payment_method ===
+                                                    'cash'
                                                 }
-                                                onChange={(e) =>
+                                                disabled={
+                                                    form.data
+                                                        .fulfillment_method ===
+                                                    'delivery'
+                                                }
+                                                onClick={() =>
                                                     form.setData(
-                                                        'delivery_address',
-                                                        e.target.value,
+                                                        'payment_method',
+                                                        'cash',
                                                     )
                                                 }
-                                                placeholder="Jalan, nomor rumah, patokan, kecamatan..."
-                                            />
-                                            <InputError
-                                                message={
-                                                    form.errors.delivery_address
-                                                }
-                                            />
-                                        </div>
-                                    )}
-
-                                    <div className="space-y-2">
-                                        <Label>Slot Jam Penerimaan</Label>
-                                        <div className="flex flex-wrap gap-2">
-                                            {timeSlots.map((slot) => (
-                                                <Button
-                                                    key={slot.id}
-                                                    type="button"
-                                                    size="sm"
-                                                    className="type-numeral"
-                                                    variant={
-                                                        form.data
-                                                            .delivery_time ===
-                                                        slot.label
-                                                            ? 'default'
-                                                            : 'outline'
-                                                    }
-                                                    onClick={() =>
-                                                        form.setData(
-                                                            'delivery_time',
-                                                            slot.label,
-                                                        )
-                                                    }
-                                                >
-                                                    {slot.label}
-                                                </Button>
-                                            ))}
-                                        </div>
-                                        <InputError
-                                            message={form.errors.delivery_time}
-                                        />
-                                    </div>
-
-                                    <div className="flex justify-between pt-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="lg"
-                                            onClick={() => {
-                                                setStepError(null);
-                                                setStep(1);
-                                            }}
-                                        >
-                                            Kembali
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            size="lg"
-                                            onClick={handleNextFromStep2}
-                                        >
-                                            Selanjutnya
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {step === 3 && (
-                                <div className="space-y-6">
-                                    <div className="space-y-1">
-                                        <h2 className="type-section-title">
-                                            Tahap 3: Pembayaran &amp; Konfirmasi
-                                        </h2>
-                                        <p className="text-sm leading-relaxed text-muted-foreground">
-                                            Pilih metode pembayaran dan periksa
-                                            kembali seluruh detail pesanan Anda.
-                                        </p>
-                                    </div>
-
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        <button
-                                            type="button"
-                                            aria-pressed={
-                                                form.data.payment_method ===
-                                                'cash'
-                                            }
-                                            disabled={
-                                                form.data.fulfillment_method ===
-                                                'delivery'
-                                            }
-                                            onClick={() =>
-                                                form.setData(
-                                                    'payment_method',
-                                                    'cash',
-                                                )
-                                            }
-                                            className={cn(
-                                                'rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                                                form.data.payment_method ===
-                                                    'cash'
-                                                    ? 'border-primary bg-secondary'
-                                                    : 'border-border hover:bg-muted/50',
-                                            )}
-                                        >
-                                            <div className="flex items-center justify-between gap-2">
-                                                <p className="font-semibold">
-                                                    Cash (Tunai di Toko)
-                                                </p>
-                                                {form.data
-                                                    .fulfillment_method ===
-                                                    'delivery' && (
-                                                    <Lock className="size-4 text-muted-foreground" />
+                                                className={cn(
+                                                    'rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                                                    form.data.payment_method ===
+                                                        'cash'
+                                                        ? 'border-primary bg-secondary'
+                                                        : 'border-border hover:bg-muted/50',
                                                 )}
-                                            </div>
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                {form.data
-                                                    .fulfillment_method ===
-                                                'delivery'
-                                                    ? 'Tidak tersedia untuk metode Delivery (No COD).'
-                                                    : 'Bayar langsung di toko saat Pickup tanpa biaya layanan.'}
-                                            </p>
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            aria-pressed={
-                                                form.data.payment_method ===
-                                                'midtrans'
-                                            }
-                                            onClick={() =>
-                                                form.setData(
-                                                    'payment_method',
-                                                    'midtrans',
-                                                )
-                                            }
-                                            className={cn(
-                                                'rounded-xl border p-4 text-left transition-colors',
-                                                form.data.payment_method ===
-                                                    'midtrans'
-                                                    ? 'border-primary bg-secondary'
-                                                    : 'border-border hover:bg-muted/50',
-                                            )}
-                                        >
-                                            <p className="font-semibold">
-                                                Payment Gateway (Midtrans)
-                                            </p>
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                QRIS, Virtual Account, atau
-                                                e-Wallet. Biaya layanan
-                                                {feeConfig.type === 'percent'
-                                                    ? ` ${feeConfig.value}%`
-                                                    : ` ${formatRupiah(feeConfig.value)}`}{' '}
-                                                ditanggung Customer.
-                                            </p>
-                                        </button>
-                                    </div>
-                                    <InputError
-                                        message={form.errors.payment_method}
-                                    />
-
-                                    <div className="space-y-3 rounded-lg bg-muted/50 p-4 text-sm">
-                                        <h3 className="type-card-title">
-                                            Ringkasan Detail Pesanan
-                                        </h3>
-                                        <dl className="grid gap-3 sm:grid-cols-2">
-                                            <div className="space-y-0.5">
-                                                <dt className="type-meta text-muted-foreground">
-                                                    Penerima
-                                                </dt>
-                                                <dd className="type-numeral font-medium">
-                                                    {form.data.recipient_name}
-                                                    {form.data.recipient_age
-                                                        ? ` (${form.data.recipient_age} tahun)`
-                                                        : ''}
-                                                </dd>
-                                            </div>
-                                            <div className="space-y-0.5">
-                                                <dt className="type-meta text-muted-foreground">
-                                                    Tulisan di Kue
-                                                </dt>
-                                                <dd className="font-medium">
-                                                    &ldquo;
-                                                    {form.data.cake_message}
-                                                    &rdquo;
-                                                </dd>
-                                            </div>
-                                            <div className="space-y-0.5">
-                                                <dt className="type-meta text-muted-foreground">
-                                                    Tanggal &amp; Jam
-                                                </dt>
-                                                <dd className="type-numeral font-medium">
-                                                    {form.data.required_date} •{' '}
-                                                    {form.data.delivery_time}
-                                                </dd>
-                                            </div>
-                                            <div className="space-y-0.5">
-                                                <dt className="type-meta text-muted-foreground">
-                                                    Metode Penerimaan
-                                                </dt>
-                                                <dd className="font-medium">
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <p className="font-semibold">
+                                                        Bayar Tunai di Toko
+                                                    </p>
+                                                    {form.data
+                                                        .fulfillment_method ===
+                                                        'delivery' && (
+                                                        <Lock className="size-4 text-muted-foreground" />
+                                                    )}
+                                                </div>
+                                                <p className="mt-1 text-xs text-muted-foreground">
                                                     {form.data
                                                         .fulfillment_method ===
                                                     'delivery'
-                                                        ? `Delivery (${form.data.delivery_address})`
-                                                        : 'Pickup di Toko'}
-                                                </dd>
-                                            </div>
-                                        </dl>
-                                    </div>
+                                                        ? 'Tidak tersedia untuk pengiriman ke alamat (tidak menerima bayar di tempat).'
+                                                        : 'Bayar langsung di toko saat mengambil kue, tanpa biaya tambahan.'}
+                                                </p>
+                                            </button>
 
-                                    <div className="flex justify-between pt-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="lg"
-                                            onClick={() => {
-                                                setStepError(null);
-                                                setStep(2);
-                                            }}
-                                        >
-                                            Kembali
-                                        </Button>
-                                        <Button
-                                            type="submit"
-                                            size="lg"
-                                            disabled={form.processing}
-                                        >
-                                            {form.processing
-                                                ? 'Memproses Pesanan...'
-                                                : 'Konfirmasi Pesanan'}
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
+                                            <button
+                                                type="button"
+                                                aria-pressed={
+                                                    form.data.payment_method ===
+                                                    'midtrans'
+                                                }
+                                                onClick={() =>
+                                                    form.setData(
+                                                        'payment_method',
+                                                        'midtrans',
+                                                    )
+                                                }
+                                                className={cn(
+                                                    'rounded-xl border p-4 text-left transition-colors',
+                                                    form.data.payment_method ===
+                                                        'midtrans'
+                                                        ? 'border-primary bg-secondary'
+                                                        : 'border-border hover:bg-muted/50',
+                                                )}
+                                            >
+                                                <p className="font-semibold">
+                                                    Bayar Online (QRIS /
+                                                    Transfer / E-Wallet)
+                                                </p>
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    Bayar praktis lewat QRIS,
+                                                    transfer bank, atau dompet
+                                                    digital. Biaya layanan
+                                                    {feeConfig.type ===
+                                                    'percent'
+                                                        ? ` ${feeConfig.value}%`
+                                                        : ` ${formatRupiah(feeConfig.value)}`}{' '}
+                                                    ditanggung pembeli.
+                                                </p>
+                                            </button>
+                                        </div>
+                                        <InputError
+                                            message={form.errors.payment_method}
+                                        />
+
+                                        <div className="space-y-3 rounded-lg bg-muted/50 p-4 text-sm">
+                                            <h3 className="type-card-title">
+                                                Ringkasan Detail Pesanan
+                                            </h3>
+                                            <dl className="grid gap-3 sm:grid-cols-2">
+                                                <div className="space-y-0.5">
+                                                    <dt className="type-meta text-muted-foreground">
+                                                        Penerima
+                                                    </dt>
+                                                    <dd className="type-numeral font-medium">
+                                                        {
+                                                            form.data
+                                                                .recipient_name
+                                                        }
+                                                        {form.data.recipient_age
+                                                            ? ` (${form.data.recipient_age} tahun)`
+                                                            : ''}
+                                                    </dd>
+                                                </div>
+                                                <div className="space-y-0.5">
+                                                    <dt className="type-meta text-muted-foreground">
+                                                        Tulisan di Kue
+                                                    </dt>
+                                                    <dd className="font-medium">
+                                                        &ldquo;
+                                                        {form.data.cake_message}
+                                                        &rdquo;
+                                                    </dd>
+                                                </div>
+                                                <div className="space-y-0.5">
+                                                    <dt className="type-meta text-muted-foreground">
+                                                        Tanggal &amp; Jam
+                                                    </dt>
+                                                    <dd className="type-numeral font-medium">
+                                                        {
+                                                            form.data
+                                                                .required_date
+                                                        }{' '}
+                                                        •{' '}
+                                                        {
+                                                            form.data
+                                                                .delivery_time
+                                                        }
+                                                    </dd>
+                                                </div>
+                                                <div className="space-y-0.5">
+                                                    <dt className="type-meta text-muted-foreground">
+                                                        Metode Penerimaan
+                                                    </dt>
+                                                    <dd className="font-medium">
+                                                        {form.data
+                                                            .fulfillment_method ===
+                                                        'delivery'
+                                                            ? `Diantar (${form.data.delivery_address})`
+                                                            : 'Ambil Sendiri di Toko'}
+                                                    </dd>
+                                                </div>
+                                            </dl>
+                                        </div>
+
+                                        <div className="flex justify-between pt-2">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="lg"
+                                                onClick={() => {
+                                                    setStepError(null);
+                                                    setStep(2);
+                                                }}
+                                            >
+                                                Kembali
+                                            </Button>
+                                            <Button
+                                                type="submit"
+                                                size="lg"
+                                                disabled={form.processing}
+                                            >
+                                                {form.processing
+                                                    ? 'Memproses Pesanan...'
+                                                    : 'Konfirmasi Pesanan'}
+                                            </Button>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
                         </form>
 
                         <aside className="h-fit space-y-5 rounded-xl border border-border bg-card p-6 lg:sticky lg:top-6">
@@ -1249,7 +1564,8 @@ export default function OrderCreate({
                                         {cake.name}
                                     </h2>
                                     <Badge variant="secondary" className="mt-1">
-                                        Min. H-{cake.minimum_order_days}
+                                        Min. {cake.minimum_order_days} hari
+                                        sblmnya
                                     </Badge>
                                 </div>
                             </div>
@@ -1298,7 +1614,7 @@ export default function OrderCreate({
                                 {form.data.payment_method === 'midtrans' && (
                                     <div className="flex justify-between">
                                         <span className="text-muted-foreground">
-                                            Biaya Layanan Midtrans
+                                            Biaya Layanan Pembayaran Online
                                         </span>
                                         <span className="font-medium tabular-nums">
                                             {formatRupiah(pricing.payment_fee)}

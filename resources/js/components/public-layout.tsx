@@ -155,7 +155,7 @@ export function PublicFooter({ whatsappUrl }: { whatsappUrl?: string }) {
     const resolvedWhatsappUrl = whatsappUrl ?? sharedWhatsappUrl;
 
     return (
-        <footer className="mt-16 border-t border-border bg-card">
+        <footer className="mt-auto border-t border-border bg-card">
             <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
                 <span className="flex items-center gap-1.5 font-medium text-foreground">
                     <Sparkles

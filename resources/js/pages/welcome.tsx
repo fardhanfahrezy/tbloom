@@ -4,14 +4,16 @@ import {
     CakeSlice,
     CalendarCheck2,
     MessageCircle,
+    Pause,
+    Play,
     Wallet,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { CakeCard } from '@/components/cake-card';
 import type { CakeCardItem } from '@/components/cake-card';
+import { CakeCarousel } from '@/components/cake-carousel';
 import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Button } from '@/components/ui/button';
-import { formatRupiah } from '@/lib/utils';
-import cakesRoutes from '@/routes/cakes';
 import catalog from '@/routes/catalog';
 
 type Props = {
@@ -23,23 +25,23 @@ const orderSteps = [
     {
         step: '01',
         icon: CakeSlice,
-        title: 'Pilih & Personalisasi Kue',
+        title: 'Pilih & Sesuaikan Kue',
         description:
-            'Tentukan model dasar kue dari katalog, lalu atur ukuran, rasa sponge, isian lezat, dan tulisan ucapan personal.',
+            'Pilih desain kue dari katalog, lalu tentukan ukuran, rasa bolu, isian, dan tulisan ucapan sesuai keinginan Anda.',
     },
     {
         step: '02',
         icon: CalendarCheck2,
-        title: 'Tentukan Jadwal & Pengambilan',
+        title: 'Atur Tanggal & Pengambilan',
         description:
-            'Pilih tanggal kebutuhan sesuai estimasi minimum produksi kue, serta tentukan metode pickup di toko atau delivery.',
+            'Pilih tanggal acara Anda, lalu tentukan mau diambil sendiri di toko atau diantar ke alamat.',
     },
     {
         step: '03',
         icon: Wallet,
         title: 'Konfirmasi & Pembayaran',
         description:
-            'Selesaikan pembayaran dengan praktis melalui Cash saat pengambilan di toko, atau online via QRIS/Midtrans.',
+            'Bayar tunai langsung saat ambil di toko, atau bayar online dengan QRIS, transfer, dan e-wallet.',
     },
 ];
 
@@ -49,59 +51,122 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
         featuredCakes[0] ??
         null;
 
+    const videoRef = useRef<HTMLVideoElement | null>(null);
+    const [shouldReduceData, setShouldReduceData] = useState(false);
+    const [isVideoPlaying, setIsVideoPlaying] = useState(true);
+
+    useEffect(() => {
+        const reducedMotion =
+            window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ??
+            false;
+        const connection = (
+            navigator as Navigator & { connection?: { saveData?: boolean } }
+        ).connection;
+        const saveData = Boolean(connection?.saveData);
+        const reduce = reducedMotion || saveData;
+
+        setShouldReduceData(reduce);
+
+        const video = videoRef.current;
+        if (!video) {
+            return;
+        }
+
+        if (reduce) {
+            video.pause();
+            setIsVideoPlaying(false);
+        } else {
+            video
+                .play()
+                .then(() => setIsVideoPlaying(true))
+                .catch(() => setIsVideoPlaying(false));
+        }
+    }, []);
+
+    const handleToggleVideo = () => {
+        const video = videoRef.current;
+        if (!video) {
+            return;
+        }
+
+        if (video.paused) {
+            video
+                .play()
+                .then(() => setIsVideoPlaying(true))
+                .catch(() => setIsVideoPlaying(false));
+        } else {
+            video.pause();
+            setIsVideoPlaying(false);
+        }
+    };
+
     return (
         <>
-            <Head title="TBloom Cake — Catalog-Based Custom Cake" />
+            <Head title="TBloom Cake — Kue Custom Pilihan" />
 
             <div className="min-h-screen bg-background text-foreground">
                 <PublicHeader />
 
                 <section
-                    aria-label="Sorotan TBloom Cake"
+                    aria-labelledby="hero-heading"
                     className="relative isolate w-full overflow-hidden border-b border-border bg-gradient-to-br from-[var(--coffee-bean)] via-[var(--dark-coffee)] to-[var(--espresso)]"
                 >
-                    {heroCake?.image_url && (
-                        <>
-                            <img
-                                src={heroCake.image_url}
-                                alt={heroCake.name}
-                                fetchPriority="high"
-                                decoding="async"
-                                className="absolute inset-0 size-full object-cover object-center"
-                            />
-                            <div
-                                aria-hidden="true"
-                                className="absolute inset-0 bg-gradient-to-t from-[var(--coffee-bean)]/95 via-[var(--coffee-bean)]/72 to-[var(--coffee-bean)]/25 sm:bg-gradient-to-r sm:from-[var(--coffee-bean)]/92 sm:via-[var(--coffee-bean)]/68 sm:to-[var(--coffee-bean)]/20"
-                            />
-                        </>
-                    )}
+                    <video
+                        ref={videoRef}
+                        loop
+                        muted
+                        playsInline
+                        preload={shouldReduceData ? 'none' : 'metadata'}
+                        poster="/assets/welcome/hero-poster.webp"
+                        onPlay={() => setIsVideoPlaying(true)}
+                        onPause={() => setIsVideoPlaying(false)}
+                        className="absolute inset-0 size-full object-cover object-center"
+                    >
+                        <source
+                            src="/assets/welcome/hero-video.mp4"
+                            type="video/mp4"
+                        />
+                        <img
+                            src={
+                                heroCake?.image_url ??
+                                '/assets/welcome/hero-poster.webp'
+                            }
+                            alt={
+                                heroCake?.name ??
+                                'Koleksi kue pilihan TBloom Cake'
+                            }
+                            fetchPriority="high"
+                            decoding="async"
+                            className="absolute inset-0 size-full object-cover object-center"
+                        />
+                    </video>
 
-                    <div className="relative z-10 mx-auto flex min-h-[500px] max-w-7xl flex-col justify-end px-4 pt-32 pb-10 sm:min-h-[540px] sm:justify-center sm:px-6 sm:py-16 lg:min-h-[580px] lg:px-8 lg:py-20">
-                        <div className="max-w-2xl">
-                            <h1 className="type-display text-[var(--soft-blush)]">
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-[var(--coffee-bean)]/60"
+                    />
+
+                    <div className="relative z-10 mx-auto flex min-h-[600px] max-w-7xl flex-col items-center justify-center px-4 py-20 text-center sm:px-6 lg:min-h-[680px] lg:px-8 lg:py-28">
+                        <div className="max-w-3xl">
+                            <h1
+                                id="hero-heading"
+                                className="type-display text-[var(--soft-blush)]"
+                            >
                                 More than just dessert, it’s an experience{' '}
                                 <span aria-hidden="true">✨</span>
                             </h1>
 
-                            <p className="mt-3 text-lg leading-snug font-medium text-[var(--khaki-beige)] italic sm:text-xl">
-                                Serving sweetness, creating memories, perfect
+                            <p className="mt-4 text-lg leading-snug font-medium text-[var(--khaki-beige)] italic sm:text-xl">
+                                Serving sweetness, creating memories — perfect
                                 for every special occasion{' '}
                                 <span aria-hidden="true">🤍</span>
                             </p>
 
-                            <p className="type-lead mt-5 text-[var(--soft-blush)]/90">
-                                TBloom Cake menghadirkan kue custom berbasis
-                                katalog dengan rasa seimbang dan dekorasi
-                                artisanal. Pilih desain favorit Anda dari
-                                katalog, atau konsultasikan konsep khusus
-                                langsung bersama kami.
-                            </p>
-
-                            <div className="mt-8 flex flex-wrap items-center gap-3">
+                            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
                                 <Button
                                     asChild
                                     size="lg"
-                                    className="bg-[var(--soft-blush)] text-[var(--coffee-bean)] hover:bg-[var(--soft-blush)]/90"
+                                    className="rounded-md bg-[var(--soft-blush)] text-[var(--coffee-bean)] hover:bg-[var(--soft-blush)]/90"
                                 >
                                     <Link href={catalog.index()}>
                                         Jelajahi Katalog Lengkap
@@ -115,7 +180,7 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
                                     asChild
                                     variant="outline"
                                     size="lg"
-                                    className="border-[var(--soft-blush)]/45 bg-transparent text-[var(--soft-blush)] hover:bg-[var(--soft-blush)]/12 hover:text-[var(--soft-blush)]"
+                                    className="rounded-md border-[var(--soft-blush)]/50 bg-[var(--coffee-bean)]/45 text-[var(--soft-blush)] hover:border-[var(--soft-blush)] hover:bg-[var(--soft-blush)]/15 hover:text-[var(--soft-blush)]"
                                 >
                                     <a
                                         href={whatsappUrl}
@@ -132,29 +197,23 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
                             </div>
                         </div>
 
-                        {heroCake && (
-                            <div className="mt-8 border-t border-[var(--soft-blush)]/20 pt-4 lg:absolute lg:right-8 lg:bottom-8 lg:mt-0 lg:border-t-0 lg:pt-0 lg:text-right">
-                                <Link
-                                    href={cakesRoutes.show({
-                                        cake: heroCake.slug,
-                                    })}
-                                    className="group inline-flex flex-col gap-0.5 text-left transition-opacity hover:opacity-90 lg:items-end lg:text-right"
-                                >
-                                    <span className="text-sm font-semibold text-[var(--soft-blush)] underline-offset-4 group-hover:underline">
-                                        {heroCake.name}
-                                    </span>
-                                    <span className="type-meta type-numeral inline-flex items-center gap-1.5 text-[var(--khaki-beige)]">
-                                        Mulai{' '}
-                                        {formatRupiah(heroCake.base_price)} ·
-                                        Min. H-{heroCake.minimum_order_days}
-                                        <ArrowRight
-                                            aria-hidden="true"
-                                            className="size-3.5 transition-transform group-hover:translate-x-0.5"
-                                        />
-                                    </span>
-                                </Link>
-                            </div>
-                        )}
+                        <button
+                            type="button"
+                            onClick={handleToggleVideo}
+                            aria-pressed={!isVideoPlaying}
+                            aria-label={
+                                isVideoPlaying
+                                    ? 'Jeda video latar belakang'
+                                    : 'Putar video latar belakang'
+                            }
+                            className="mt-6 inline-flex size-11 items-center justify-center rounded-full border border-[var(--soft-blush)]/45 bg-[var(--coffee-bean)]/65 text-[var(--soft-blush)] transition-colors hover:border-[var(--soft-blush)] hover:bg-[var(--coffee-bean)]/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--soft-blush)] lg:absolute lg:right-8 lg:bottom-8 lg:mt-0"
+                        >
+                            {isVideoPlaying ? (
+                                <Pause aria-hidden="true" className="size-4" />
+                            ) : (
+                                <Play aria-hidden="true" className="size-4" />
+                            )}
+                        </button>
                     </div>
                 </section>
 
@@ -166,8 +225,8 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
                                     Pilihan Kue TBloom
                                 </h2>
                                 <p className="max-w-[54ch] text-base leading-relaxed text-pretty text-muted-foreground">
-                                    Beberapa desain terfavorit yang siap Anda
-                                    personalisasi sesuai momen spesial.
+                                    Beberapa desain kue favorit yang bisa Anda
+                                    sesuaikan untuk momen spesial.
                                 </p>
                             </div>
 
@@ -200,11 +259,16 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
                                 </Button>
                             </div>
                         ) : (
-                            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                                {featuredCakes.map((cake) => (
-                                    <CakeCard key={cake.id} cake={cake} />
-                                ))}
-                            </div>
+                            <>
+                                <div className="md:hidden">
+                                    <CakeCarousel cakes={featuredCakes} />
+                                </div>
+                                <div className="hidden gap-6 md:grid md:grid-cols-2 lg:grid-cols-4">
+                                    {featuredCakes.map((cake) => (
+                                        <CakeCard key={cake.id} cake={cake} />
+                                    ))}
+                                </div>
+                            </>
                         )}
                     </section>
 

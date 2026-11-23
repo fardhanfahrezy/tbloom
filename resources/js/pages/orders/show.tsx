@@ -138,10 +138,10 @@ export default function OrderShow({ order, midtrans }: Props) {
         <>
             <Head title={`Pesanan ${order.order_number} — TBloom Cake`} />
 
-            <div className="min-h-screen bg-background text-foreground">
+            <div className="flex min-h-screen flex-col bg-background text-foreground">
                 <PublicHeader />
 
-                <main className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+                <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <Button asChild variant="outline" size="sm">
                             <Link href={ordersRoutes.index()}>
@@ -380,7 +380,7 @@ export default function OrderShow({ order, midtrans }: Props) {
                                 {order.payment_fee > 0 && (
                                     <div className="flex justify-between">
                                         <span className="text-muted-foreground">
-                                            Biaya Layanan Midtrans
+                                            Biaya Layanan Pembayaran Online
                                         </span>
                                         <span className="tabular-nums">
                                             {formatRupiah(order.payment_fee)}
@@ -421,7 +421,7 @@ export default function OrderShow({ order, midtrans }: Props) {
                                                     className="mr-2 size-4"
                                                 />
                                                 {snapReady
-                                                    ? 'Bayar Sekarang (Midtrans)'
+                                                    ? 'Bayar Sekarang (Online)'
                                                     : 'Memuat Pembayaran...'}
                                             </Button>
 

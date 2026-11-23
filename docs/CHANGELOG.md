@@ -21,7 +21,11 @@ Dokumen ini mencatat riwayat perubahan signifikan pada konfigurasi, kode, dan do
     - Memangkas deklarasi `@font-face` Poppins di `resources/css/app.css` dari 18 file `.ttf` menjadi 6 bobot aktif (`400`, `400 italic`, `500`, `500 italic`, `600`, `700`).
     - Menambahkan paginasi (`paginate(15)`) + komponen reusable `PaginationNav` pada daftar pesanan Customer (`/orders`) dan Admin (`/admin/orders`).
     - Menambahkan halaman error Inertia kustom bertema TBloom Cake (`resources/js/pages/errors/error.tsx`) untuk status `403`, `404`, `500`, dan `503`.
-    - Merombak Hero Section pada `resources/js/pages/welcome.tsx` menjadi **Full-Bleed Photographic Hero** dengan foto kue aktif katalog, directional warm scrim `--coffee-bean`, caption produk langsung, dan merapikan ritme tipografi serta _single-border elevation_ pada `/katalog`, `/cakes/{slug}`, dan `/orders/create`.
+    - Merombak Hero Section pada `resources/js/pages/welcome.tsx` menjadi **Centered Ambient-Video Hero** (`public/assets/welcome/hero-video.mp4` + `hero-poster.webp` hasil optimasi WebP dari `resources/img/foto_herosection.png`) dengan warm scrim `--coffee-bean/60`, kontrol Play/Pause aksesibel (`prefers-reduced-motion` & `saveData`), tombol `rounded-md`, serta merapikan _single-border elevation_ pada `/katalog`, `/cakes/{slug}`, dan `/orders/create`.
+- **Integrasi 6 Library UI/UX (`react-day-picker`, `motion`, `vaul`, `embla-carousel-react`, `@tanstack/react-table`, `cmdk`):**
+    - Menambahkan `CapacityService::unavailableDatesInRange()` + kalender visual `Calendar` (`react-day-picker`) pada `/orders/create` untuk menonaktifkan tanggal `< H-min` dan tanggal penuh/tutup secara langsung.
+    - Menambahkan transisi Stepper halus berbasis `motion` (`<MotionConfig reducedMotion="user">`) serta _bottom sheet_ `Drawer` (`vaul`) untuk rincian harga mobile pada `/orders/create` dan filter kategori mobile pada `/katalog`.
+    - Menambahkan `CakeCarousel` (`embla-carousel-react`) pada viewport mobile di beranda (`welcome.tsx`) dan tabel pesanan Admin sortable `DataTable` (`@tanstack/react-table`) pada `/admin/orders`.
 
 ---
 

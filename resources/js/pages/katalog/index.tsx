@@ -1,10 +1,20 @@
 import { Head, router } from '@inertiajs/react';
-import { MessageCircle, Search, X } from 'lucide-react';
+import { MessageCircle, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 import { CakeCard } from '@/components/cake-card';
 import type { CakeCardItem } from '@/components/cake-card';
 import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Button } from '@/components/ui/button';
+import {
+    Drawer,
+    DrawerClose,
+    DrawerContent,
+    DrawerDescription,
+    DrawerFooter,
+    DrawerHeader,
+    DrawerTitle,
+    DrawerTrigger,
+} from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import catalog from '@/routes/catalog';
 
@@ -115,7 +125,93 @@ export default function KatalogIndex({
                         </form>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="sm:hidden">
+                        <Drawer>
+                            <DrawerTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="w-full justify-between"
+                                >
+                                    <span className="inline-flex items-center gap-2">
+                                        <SlidersHorizontal
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        Filter Kategori
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">
+                                        {categories.find(
+                                            (c) => c.slug === filters.category,
+                                        )?.name ?? 'Semua Kategori'}
+                                    </span>
+                                </Button>
+                            </DrawerTrigger>
+                            <DrawerContent>
+                                <DrawerHeader>
+                                    <DrawerTitle>
+                                        Pilih Kategori Kue
+                                    </DrawerTitle>
+                                    <DrawerDescription>
+                                        Saring tampilan katalog sesuai kategori
+                                        pilihan Anda.
+                                    </DrawerDescription>
+                                </DrawerHeader>
+                                <div className="grid gap-2 px-5 py-2">
+                                    <DrawerClose asChild>
+                                        <Button
+                                            type="button"
+                                            variant={
+                                                filters.category === ''
+                                                    ? 'default'
+                                                    : 'outline'
+                                            }
+                                            className="justify-start"
+                                            onClick={() =>
+                                                applyFilter('', searchQuery)
+                                            }
+                                        >
+                                            Semua Kategori
+                                        </Button>
+                                    </DrawerClose>
+                                    {categories.map((category) => (
+                                        <DrawerClose key={category.id} asChild>
+                                            <Button
+                                                type="button"
+                                                variant={
+                                                    filters.category ===
+                                                    category.slug
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                                className="justify-start"
+                                                onClick={() =>
+                                                    applyFilter(
+                                                        category.slug,
+                                                        searchQuery,
+                                                    )
+                                                }
+                                            >
+                                                {category.name}
+                                            </Button>
+                                        </DrawerClose>
+                                    ))}
+                                </div>
+                                <DrawerFooter>
+                                    <DrawerClose asChild>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                        >
+                                            Tutup
+                                        </Button>
+                                    </DrawerClose>
+                                </DrawerFooter>
+                            </DrawerContent>
+                        </Drawer>
+                    </div>
+
+                    <div className="hidden flex-wrap items-center gap-2 sm:flex">
                         <Button
                             type="button"
                             size="sm"

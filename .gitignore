@@ -2,6 +2,7 @@
 /bootstrap/ssr
 /node_modules
 /public/build
+/public/assets/welcome/hero-video.mp4
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage

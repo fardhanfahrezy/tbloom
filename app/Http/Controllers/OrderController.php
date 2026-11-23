@@ -120,6 +120,7 @@ class OrderController extends Controller
             'timeSlots' => $timeSlots,
             'earliestDate' => $earliestDate->format('Y-m-d'),
             'earliestDateLabel' => $earliestDate->format('d M Y'),
+            'unavailableDates' => $this->capacityService->unavailableDatesInRange($earliestDate),
             'feeConfig' => $this->pricingService->feeConfig(),
             'customer' => [
                 'name' => $request->user()->name,

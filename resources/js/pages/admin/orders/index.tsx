@@ -1,11 +1,16 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { CalendarClock, Eye, Search, SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
 import { type PaginatedData, PaginationNav } from '@/components/pagination-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DataTable,
+    type DataTableColumnDef,
+    SortableHeader,
+} from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -61,6 +66,131 @@ export default function AdminOrdersIndex({
     const [showFeeSettings, setShowFeeSettings] = useState(false);
     const [searchQuery, setSearchQuery] = useState(filters.search);
     const [filterDate, setFilterDate] = useState(filters.date);
+
+    const columns = useMemo<DataTableColumnDef<OrderRow>[]>(
+        () => [
+            {
+                accessorKey: 'order_number',
+                header: ({ column }) => (
+                    <SortableHeader
+                        label="No. Pesanan"
+                        onClick={() =>
+                            column.toggleSorting(column.getIsSorted() === 'asc')
+                        }
+                    />
+                ),
+                cell: ({ row }) => (
+                    <span className="type-numeral text-xs font-semibold text-foreground">
+                        {row.original.order_number}
+                    </span>
+                ),
+            },
+            {
+                accessorKey: 'cake_name',
+                header: ({ column }) => (
+                    <SortableHeader
+                        label="Kue & Pemesan"
+                        onClick={() =>
+                            column.toggleSorting(column.getIsSorted() === 'asc')
+                        }
+                    />
+                ),
+                cell: ({ row }) => (
+                    <div>
+                        <p className="font-semibold text-foreground">
+                            {row.original.cake_name}
+                        </p>
+                        <p className="type-meta type-numeral text-muted-foreground">
+                            {row.original.customer_name}
+                            {row.original.customer_phone
+                                ? ` • ${row.original.customer_phone}`
+                                : ''}
+                        </p>
+                    </div>
+                ),
+            },
+            {
+                accessorKey: 'required_date',
+                header: ({ column }) => (
+                    <SortableHeader
+                        label="Jadwal"
+                        onClick={() =>
+                            column.toggleSorting(column.getIsSorted() === 'asc')
+                        }
+                    />
+                ),
+                cell: ({ row }) => (
+                    <div className="type-meta type-numeral text-muted-foreground">
+                        <p className="font-medium text-foreground">
+                            {row.original.required_date}
+                        </p>
+                        <p>
+                            {row.original.delivery_time} •{' '}
+                            {row.original.fulfillment_label}
+                        </p>
+                    </div>
+                ),
+            },
+            {
+                id: 'status',
+                header: 'Status',
+                cell: ({ row }) => (
+                    <div className="flex flex-wrap gap-1.5">
+                        <Badge variant="secondary">
+                            Pesanan: {row.original.order_status_label}
+                        </Badge>
+                        <Badge
+                            variant={
+                                row.original.payment_status === 'paid'
+                                    ? 'default'
+                                    : 'outline'
+                            }
+                        >
+                            Bayar: {row.original.payment_status_label}
+                        </Badge>
+                    </div>
+                ),
+            },
+            {
+                accessorKey: 'total_price',
+                header: ({ column }) => (
+                    <SortableHeader
+                        label="Total"
+                        onClick={() =>
+                            column.toggleSorting(column.getIsSorted() === 'asc')
+                        }
+                    />
+                ),
+                cell: ({ row }) => (
+                    <span className="font-bold text-primary tabular-nums">
+                        {formatRupiah(row.original.total_price)}
+                    </span>
+                ),
+            },
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Aksi</span>,
+                cell: ({ row }) => (
+                    <div className="text-right">
+                        <Button asChild size="sm" variant="outline">
+                            <Link
+                                href={admin.orders.show({
+                                    order: row.original.order_number,
+                                })}
+                            >
+                                <Eye
+                                    aria-hidden="true"
+                                    className="mr-1.5 size-3.5"
+                                />
+                                Detail
+                            </Link>
+                        </Button>
+                    </div>
+                ),
+            },
+        ],
+        [],
+    );
 
     const feeForm = useForm({
         midtrans_fee_type: feeConfig.type,
@@ -341,7 +471,15 @@ export default function AdminOrdersIndex({
                     </div>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-border bg-card">
+                <div className="hidden md:block">
+                    <DataTable
+                        columns={columns}
+                        data={orders.data}
+                        emptyMessage="Belum ada pesanan yang sesuai filter saat ini."
+                    />
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-border bg-card md:hidden">
                     <div className="divide-y divide-border">
                         {orders.data.length === 0 ? (
                             <p className="p-8 text-center text-sm text-muted-foreground">

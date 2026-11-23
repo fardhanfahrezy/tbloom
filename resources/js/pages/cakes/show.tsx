@@ -78,10 +78,10 @@ export default function CakeShow({
         <>
             <Head title={`${cake.name} — TBloom Cake`} />
 
-            <div className="min-h-screen bg-background text-foreground">
+            <div className="flex min-h-screen flex-col bg-background text-foreground">
                 <PublicHeader />
 
-                <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+                <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
                     <div className="mb-6">
                         <Button asChild variant="outline" size="sm">
                             <Link href={catalog.index()}>
@@ -120,7 +120,8 @@ export default function CakeShow({
                                     <span>
                                         Pesan minimal:{' '}
                                         <strong className="type-numeral font-semibold">
-                                            H-{cake.minimum_order_days}
+                                            {cake.minimum_order_days} hari
+                                            sebelumnya
                                         </strong>
                                         {earliestDateLabel && (
                                             <span className="type-meta type-numeral block text-muted-foreground">
@@ -136,8 +137,8 @@ export default function CakeShow({
                                             className="size-4 shrink-0 text-primary"
                                         />
                                         <span>
-                                            Mendukung unggah foto referensi saat
-                                            pemesanan.
+                                            Bisa unggah foto contoh desain saat
+                                            memesan.
                                         </span>
                                     </div>
                                 )}
@@ -159,8 +160,8 @@ export default function CakeShow({
                                 {formatRupiah(estimatedTotal)}
                             </p>
                             <p className="type-meta type-numeral mt-0.5 text-muted-foreground">
-                                Harga dasar {formatRupiah(cake.base_price)}{' '}
-                                termasuk pilihan opsi yang dipilih di bawah.
+                                Harga dasar {formatRupiah(cake.base_price)},
+                                otomatis bertambah sesuai pilihan di bawah.
                             </p>
 
                             {cake.description && (
@@ -211,7 +212,7 @@ export default function CakeShow({
                                 {cake.flavors.length > 0 && (
                                     <div className="space-y-2">
                                         <h2 className="text-sm font-semibold">
-                                            Pilih Rasa Kue (Flavor)
+                                            Pilih Rasa Kue
                                         </h2>
                                         <div className="flex flex-wrap gap-2">
                                             {cake.flavors.map((flavor) => (
@@ -249,7 +250,7 @@ export default function CakeShow({
                                 {cake.fillings.length > 0 && (
                                     <div className="space-y-2">
                                         <h2 className="text-sm font-semibold">
-                                            Pilih Isian (Filling)
+                                            Pilih Isian Kue
                                         </h2>
                                         <div className="flex flex-wrap gap-2">
                                             {cake.fillings.map((filling) => (

@@ -40,10 +40,10 @@ export default function OrdersIndex({ orders }: Props) {
         <>
             <Head title="Pesanan Saya — TBloom Cake" />
 
-            <div className="min-h-screen bg-background text-foreground">
+            <div className="flex min-h-screen flex-col bg-background text-foreground">
                 <PublicHeader />
 
-                <main className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+                <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="space-y-1">
                             <h1 className="type-page-title">Pesanan Saya</h1>

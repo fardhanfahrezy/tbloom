@@ -7,6 +7,7 @@ use App\Models\PickupDeliveryTimeSlot;
 use App\Models\Size;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('customer cannot order earlier than minimum_order_days in Asia/Jakarta', function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-11-17 14:00:00', 'Asia/Jakarta'));
@@ -131,4 +132,34 @@ test('customers cannot view other customers orders and unverified phone is block
     $this->actingAs($customerB)
         ->get(route('orders.show', $order))
         ->assertForbidden();
+});
+
+test('order create page exposes unavailableDates for visual calendar', function () {
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-11-17 10:00:00', 'Asia/Jakarta'));
+
+    $customer = User::factory()->create();
+    $cake = Cake::factory()->create(['minimum_order_days' => 1]);
+
+    DailyCapacity::query()->create([
+        'production_date' => '2026-11-20',
+        'max_capacity' => 5,
+        'used_capacity' => 5,
+        'is_closed' => false,
+    ]);
+
+    DailyCapacity::query()->create([
+        'production_date' => '2026-11-22',
+        'max_capacity' => 5,
+        'used_capacity' => 0,
+        'is_closed' => true,
+    ]);
+
+    $this->actingAs($customer)
+        ->get(route('cakes.order', $cake->slug))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('orders/create')
+            ->where('unavailableDates', ['2026-11-20', '2026-11-22']));
+
+    CarbonImmutable::setTestNow();
 });

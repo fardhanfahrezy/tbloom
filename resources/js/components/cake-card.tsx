@@ -43,7 +43,7 @@ export function CakeCard({ cake }: { cake: CakeCardItem }) {
                             aria-hidden="true"
                             className="size-3.5"
                         />
-                        Min. H-{cake.minimum_order_days}
+                        Pesan min. {cake.minimum_order_days} hari sblmnya
                     </span>
                 </div>
 

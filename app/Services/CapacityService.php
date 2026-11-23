@@ -144,4 +144,28 @@ class CapacityService
             $lockedOrder->save();
         });
     }
+
+    /**
+     * @return list<string>
+     */
+    public function unavailableDatesInRange(CarbonImmutable $from, int $days = 90): array
+    {
+        $end = $from->addDays($days);
+
+        /** @var list<string> $dates */
+        $dates = DailyCapacity::query()
+            ->whereDate('production_date', '>=', $from->toDateString())
+            ->whereDate('production_date', '<=', $end->toDateString())
+            ->where(function ($query): void {
+                $query->where('is_closed', true)
+                    ->orWhereColumn('used_capacity', '>=', 'max_capacity');
+            })
+            ->orderBy('production_date')
+            ->get(['production_date'])
+            ->map(fn (DailyCapacity $row): string => $row->production_date->format('Y-m-d'))
+            ->values()
+            ->all();
+
+        return $dates;
+    }
 }
