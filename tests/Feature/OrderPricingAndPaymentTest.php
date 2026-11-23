@@ -264,3 +264,119 @@ test('recipient age is optional for non-birthday orders and cake with orders can
 
     expect($cake->fresh())->not->toBeNull();
 });
+
+test('customer and admin can sync midtrans status directly via API and release capacity on expire', function () {
+    config([
+        'services.midtrans.server_key' => 'SB-Mid-server-test-key',
+        'services.midtrans.client_key' => 'SB-Mid-client-test-key',
+        'services.midtrans.is_production' => false,
+    ]);
+
+    Http::fake([
+        'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 'tok-sync-1'], 201),
+        'https://api.sandbox.midtrans.com/v2/*/status' => Http::sequence()
+            ->push([
+                'status_code' => '200',
+                'transaction_id' => 'trx-sync-001',
+                'payment_type' => 'qris',
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+            ], 200)
+            ->push([
+                'status_code' => '200',
+                'transaction_id' => 'trx-sync-002',
+                'payment_type' => 'qris',
+                'transaction_status' => 'expire',
+            ], 200),
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $customer = User::factory()->create();
+    $cake = Cake::factory()->create(['base_price' => 150000, 'minimum_order_days' => 1]);
+    $slot = PickupDeliveryTimeSlot::factory()->create(['label' => '10:00 - 12:00']);
+    $targetDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'required_date' => $targetDate,
+        'recipient_name' => 'Ayu',
+        'cake_message' => 'HBD Ayu',
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'midtrans',
+    ])->assertRedirect();
+
+    $order = Order::query()->with('payment')->firstOrFail();
+
+    $this->actingAs($customer)
+        ->post(route('orders.sync-payment', $order->order_number))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect($order->fresh()->payment_status)->toBe(PaymentStatus::Paid)
+        ->and($order->fresh()->order_status)->toBe(OrderStatus::PaymentConfirmed)
+        ->and($order->payment->fresh()->payment_type)->toBe('qris');
+
+    // Second order synced by Admin as expired releases daily capacity
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'required_date' => $targetDate,
+        'recipient_name' => 'Bima',
+        'cake_message' => 'HBD Bima',
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'midtrans',
+    ])->assertRedirect();
+
+    $secondOrder = Order::query()->latest('id')->firstOrFail();
+    expect(DailyCapacity::query()->whereDate('production_date', $targetDate)->value('used_capacity'))->toBe(2);
+
+    $this->actingAs($admin)
+        ->post(route('admin.orders.sync-payment', $secondOrder->order_number))
+        ->assertRedirect();
+
+    expect($secondOrder->fresh()->payment_status)->toBe(PaymentStatus::Expired)
+        ->and($secondOrder->fresh()->order_status)->toBe(OrderStatus::Rejected)
+        ->and(DailyCapacity::query()->whereDate('production_date', $targetDate)->value('used_capacity'))->toBe(1);
+});
+
+test('uploaded order reference image is optimized and stored as webp', function () {
+    Storage::fake('public');
+
+    $customer = User::factory()->create();
+    $cake = Cake::factory()->create(['minimum_order_days' => 1, 'allow_image_upload' => true]);
+    $slot = PickupDeliveryTimeSlot::factory()->create(['label' => '10:00 - 12:00']);
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'required_date' => now('Asia/Jakarta')->addDays(2)->toDateString(),
+        'recipient_name' => 'Nadia',
+        'cake_message' => 'HBD Nadia',
+        'uploaded_image' => UploadedFile::fake()->image('reference.jpg', 1600, 1200),
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'cash',
+    ])->assertRedirect();
+
+    $order = Order::query()->firstOrFail();
+
+    expect($order->uploaded_image)->not->toBeNull()
+        ->and($order->uploaded_image)->toEndWith('.webp');
+    Storage::disk('public')->assertExists($order->uploaded_image);
+});
+
+test('custom inertia error page renders for 404 and 403 responses', function () {
+    $this->get('/halaman-tidak-ditemukan-xyz')
+        ->assertNotFound()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('errors/error')
+            ->where('status', 404));
+
+    $customer = User::factory()->create();
+    $this->actingAs($customer)
+        ->get('/admin/dashboard')
+        ->assertForbidden()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('errors/error')
+            ->where('status', 403));
+});

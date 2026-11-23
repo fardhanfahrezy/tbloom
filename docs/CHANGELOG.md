@@ -4,18 +4,39 @@ Dokumen ini mencatat riwayat perubahan signifikan pada konfigurasi, kode, dan do
 
 ---
 
+## [Hardening, Performance, Libraries & Full-Bleed Hero] — 2026-11-23
+
+### Added & Changed
+
+- **Keandalan Pembayaran Midtrans & Operasional:**
+    - Menambahkan `MidtransPaymentService::applyTransactionStatus()` dan `syncStatus()` untuk sinkronisasi langsung ke Midtrans Status API (`/v2/{order_id}/status`), otomatis saat Customer membuka halaman detail pesanan maupun manual via tombol _Cek Status Pembayaran_.
+    - Menambahkan endpoint Admin `POST /admin/orders/{order}/sync-payment` beserta tombol _Cek Status Midtrans_ di `admin/orders/show.tsx`.
+    - Memasang rate limiting (`throttle`) pada `POST /orders/calculate-preview` (`60/menit`), `POST /orders/{order}/sync-payment` (`10/menit`), dan `POST /admin/orders/{order}/sync-payment` (`15/menit`).
+    - Memperjelas badge status pesanan & pembayaran di `orders/show.tsx`, `orders/index.tsx`, `admin/orders/show.tsx`, dan `admin/orders/index.tsx`.
+- **Optimasi Gambar, Observability, & Grafik Owner:**
+    - Menginstall `intervention/image-laravel` dan menambahkan `App\Services\ImageUploadService` untuk konversi otomatis foto katalog kue & foto referensi pesanan ke format **WebP** (maks lebar `1200px`).
+    - Menginstall `sentry/sentry-laravel` + `@sentry/react` (`config/sentry.php`, `bootstrap/app.php`, `resources/js/app.tsx`, `.env.example`) yang aktif aman saat `SENTRY_LARAVEL_DSN` / `VITE_SENTRY_DSN` diisi.
+    - Menginstall `recharts` dan menambahkan grafik interaktif **Tren Pendapatan 6 Bulan Terakhir** (`BarChart`) serta **Tren Kunjungan 7 Hari Terakhir** (`AreaChart`) di `owner/dashboard.tsx`.
+- **Performa, Halaman Error Kustom, & UI Polish:**
+    - Memangkas deklarasi `@font-face` Poppins di `resources/css/app.css` dari 18 file `.ttf` menjadi 6 bobot aktif (`400`, `400 italic`, `500`, `500 italic`, `600`, `700`).
+    - Menambahkan paginasi (`paginate(15)`) + komponen reusable `PaginationNav` pada daftar pesanan Customer (`/orders`) dan Admin (`/admin/orders`).
+    - Menambahkan halaman error Inertia kustom bertema TBloom Cake (`resources/js/pages/errors/error.tsx`) untuk status `403`, `404`, `500`, dan `503`.
+    - Merombak Hero Section pada `resources/js/pages/welcome.tsx` menjadi **Full-Bleed Photographic Hero** dengan foto kue aktif katalog, directional warm scrim `--coffee-bean`, caption produk langsung, dan merapikan ritme tipografi serta _single-border elevation_ pada `/katalog`, `/cakes/{slug}`, dan `/orders/create`.
+
+---
+
 ## [Audit Remediation P0–P2 & Role Catalogs] — 2026-11-22
 
 ### Added & Changed
 
 - **Katalog Khusus Per Role (Navigasi Konsisten):**
-  - Menambahkan `/admin/cakes/{cake}` (`admin/cakes/show.tsx`) beserta filter kategori & pencarian di `/admin/cakes` serta pengamanan hapus jika kue sudah memiliki pesanan.
-  - Menambahkan `App\Http\Controllers\Owner\CatalogController` beserta `/owner/catalog` dan `/owner/catalog/{cake:slug}` (`owner/catalog/index.tsx`, `owner/catalog/show.tsx`) di dalam layout sidebar Owner untuk memantau produk, jumlah pesanan, dan omzet per kue.
-  - Mengarahkan Admin & Owner yang mengakses `/katalog` atau `/cakes/{slug}` ke halaman katalog sidebar masing-masing (`AppSidebar` tidak lagi menautkan Admin/Owner keluar ke top-nav publik).
+    - Menambahkan `/admin/cakes/{cake}` (`admin/cakes/show.tsx`) beserta filter kategori & pencarian di `/admin/cakes` serta pengamanan hapus jika kue sudah memiliki pesanan.
+    - Menambahkan `App\Http\Controllers\Owner\CatalogController` beserta `/owner/catalog` dan `/owner/catalog/{cake:slug}` (`owner/catalog/index.tsx`, `owner/catalog/show.tsx`) di dalam layout sidebar Owner untuk memantau produk, jumlah pesanan, dan omzet per kue.
+    - Mengarahkan Admin & Owner yang mengakses `/katalog` atau `/cakes/{slug}` ke halaman katalog sidebar masing-masing (`AppSidebar` tidak lagi menautkan Admin/Owner keluar ke top-nav publik).
 - **Perbaikan P0–P2 Hasil Audit Impeccable + UI/UX Pro Max:**
-  - **P0:** Menambahkan menu akun Customer (`Pesanan Saya`, `Pengaturan Akun`, `Keluar`) di `PublicHeader`; menambahkan `ConfirmDialog` untuk seluruh aksi hapus/nonaktif Admin & Owner serta penolakan pesanan.
-  - **P1:** Menjadikan `recipient_age` opsional (`2026_11_22_000001_make_recipient_age_nullable_on_orders_table`); mengunci lanjut Tahap 1 saat `preview` sedang loading/error (+ tombol *Coba Lagi*); menambahkan bar total mobile pada `/orders/create`; memperbaiki kontras `--destructive` dark mode, dukungan `prefers-reduced-motion`, `aria-describedby`, `aria-pressed`, dan `aria-hidden="true"`; melokalkan sisa label starter kit ke Bahasa Indonesia dan mengganti pesan error teknis Midtrans/Fase 3.
-  - **P2:** Melipat pengaturan *Biaya Layanan Midtrans* di `/admin/orders`, menambahkan pencarian & filter `required_date`, mengelompokkan `AppSidebar`, memakai `PasswordInput` pada form Admin Owner, dan membersihkan sisa warna `neutral-*`/`red-*`/`green-*`.
+    - **P0:** Menambahkan menu akun Customer (`Pesanan Saya`, `Pengaturan Akun`, `Keluar`) di `PublicHeader`; menambahkan `ConfirmDialog` untuk seluruh aksi hapus/nonaktif Admin & Owner serta penolakan pesanan.
+    - **P1:** Menjadikan `recipient_age` opsional (`2026_11_22_000001_make_recipient_age_nullable_on_orders_table`); mengunci lanjut Tahap 1 saat `preview` sedang loading/error (+ tombol _Coba Lagi_); menambahkan bar total mobile pada `/orders/create`; memperbaiki kontras `--destructive` dark mode, dukungan `prefers-reduced-motion`, `aria-describedby`, `aria-pressed`, dan `aria-hidden="true"`; melokalkan sisa label starter kit ke Bahasa Indonesia dan mengganti pesan error teknis Midtrans/Fase 3.
+    - **P2:** Melipat pengaturan _Biaya Layanan Midtrans_ di `/admin/orders`, menambahkan pencarian & filter `required_date`, mengelompokkan `AppSidebar`, memakai `PasswordInput` pada form Admin Owner, dan membersihkan sisa warna `neutral-*`/`red-*`/`green-*`.
 - **Pengujian Pest:** Menambah skenario pada `tests/Feature/CatalogTest.php` dan `tests/Feature/OrderPricingAndPaymentTest.php` (`75 passed`, `392 assertions`).
 
 ---
