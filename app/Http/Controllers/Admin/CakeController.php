@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Filling;
 use App\Models\Flavor;
 use App\Models\Size;
+use App\Services\ImageUploadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,10 @@ use Inertia\Response;
 
 class CakeController extends Controller
 {
+    public function __construct(
+        private ImageUploadService $imageUploadService,
+    ) {}
+
     public function index(Request $request): Response
     {
         $selectedCategory = $request->string('category')->trim()->toString();
@@ -130,7 +135,7 @@ class CakeController extends Controller
 
         DB::transaction(function () use ($request, $validated): void {
             $imagePath = $request->hasFile('image')
-                ? $request->file('image')->store('cakes', 'public')
+                ? $this->imageUploadService->storeAsWebp($request->file('image'), 'cakes')
                 : null;
 
             $cake = Cake::query()->create([
@@ -196,7 +201,7 @@ class CakeController extends Controller
                 if ($cake->image) {
                     Storage::disk('public')->delete($cake->image);
                 }
-                $imagePath = $request->file('image')->store('cakes', 'public');
+                $imagePath = $this->imageUploadService->storeAsWebp($request->file('image'), 'cakes');
             }
 
             $cake->update([
