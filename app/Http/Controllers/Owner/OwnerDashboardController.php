@@ -39,14 +39,50 @@ class OwnerDashboardController extends Controller
             ->whereDate('visit_date', $today)
             ->value('visits_count') ?? 0);
 
-        $recentVisits = DailyVisitStat::query()
-            ->whereDate('visit_date', '>=', now('Asia/Jakarta')->subDays(6)->toDateString())
-            ->orderBy('visit_date')
+        $startDate = now('Asia/Jakarta')->subDays(6)->startOfDay();
+        $visitsByDate = DailyVisitStat::query()
+            ->whereDate('visit_date', '>=', $startDate->toDateString())
             ->get()
-            ->map(fn (DailyVisitStat $stat): array => [
-                'date' => $stat->visit_date->format('d M'),
-                'visits' => $stat->visits_count,
-            ]);
+            ->keyBy(fn (DailyVisitStat $stat): string => $stat->visit_date->format('Y-m-d'));
+
+        $recentVisits = collect(range(0, 6))
+            ->map(function (int $offset) use ($startDate, $visitsByDate): array {
+                $date = $startDate->copy()->addDays($offset);
+                $stat = $visitsByDate->get($date->format('Y-m-d'));
+
+                return [
+                    'date' => $date->format('d M'),
+                    'visits' => $stat !== null ? (int) $stat->visits_count : 0,
+                ];
+            })
+            ->values();
+
+        $startMonth = now('Asia/Jakarta')->subMonths(5)->startOfMonth();
+        $paidOrders = Order::query()
+            ->where(function ($query): void {
+                $query->where('payment_status', PaymentStatus::Paid->value)
+                    ->orWhere('order_status', OrderStatus::Completed->value);
+            })
+            ->whereDate('order_date', '>=', $startMonth->toDateString())
+            ->get(['order_date', 'total_price', 'payment_fee']);
+
+        $revenueByMonth = [];
+        foreach ($paidOrders as $order) {
+            $key = $order->order_date->format('Y-m');
+            $revenueByMonth[$key] = ($revenueByMonth[$key] ?? 0) + ($order->total_price - $order->payment_fee);
+        }
+
+        $monthlyRevenue = collect(range(0, 5))
+            ->map(function (int $offset) use ($startMonth, $revenueByMonth): array {
+                $month = $startMonth->copy()->addMonths($offset);
+                $key = $month->format('Y-m');
+
+                return [
+                    'month' => $month->format('M Y'),
+                    'revenue' => (int) ($revenueByMonth[$key] ?? 0),
+                ];
+            })
+            ->values();
 
         return Inertia::render('owner/dashboard', [
             'stats' => [
@@ -59,6 +95,7 @@ class OwnerDashboardController extends Controller
                 'todayVisits' => $todayVisits,
             ],
             'recentVisits' => $recentVisits,
+            'monthlyRevenue' => $monthlyRevenue,
         ]);
     }
 }
