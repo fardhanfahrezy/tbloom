@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\StoreSetting;
 use App\Services\CapacityService;
+use App\Services\MidtransPaymentService;
 use App\Services\OrderPricingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class OrderController extends Controller
     public function __construct(
         private CapacityService $capacityService,
         private OrderPricingService $pricingService,
+        private MidtransPaymentService $midtransService,
     ) {}
 
     public function index(Request $request): Response
@@ -49,8 +51,9 @@ class OrderController extends Controller
                 });
             })
             ->latest('id')
-            ->get()
-            ->map(fn (Order $order): array => [
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (Order $order): array => [
                 'id' => $order->id,
                 'order_number' => $order->order_number,
                 'customer_name' => $order->user->name,
@@ -187,6 +190,23 @@ class OrderController extends Controller
         }
 
         return back()->with('success', 'Status pesanan berhasil diperbarui.');
+    }
+
+    public function syncPayment(Order $order): RedirectResponse
+    {
+        $order->loadMissing('payment');
+
+        $status = $this->midtransService->syncStatus($order);
+
+        if ($status === 'settlement' || $status === 'capture') {
+            return back()->with('success', 'Pembayaran Midtrans berhasil disinkronkan sebagai Lunas.');
+        }
+
+        if ($status === null) {
+            return back()->with('info', 'Belum dapat mengambil pembaruan status dari Midtrans. Pastikan kunci Midtrans aktif.');
+        }
+
+        return back()->with('info', 'Status pembayaran Midtrans terkini: '.$order->fresh()->payment_status->label().'.');
     }
 
     public function updatePaymentFee(Request $request): RedirectResponse

@@ -13,6 +13,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\Payment;
 use App\Models\PickupDeliveryTimeSlot;
 use App\Services\CapacityService;
+use App\Services\ImageUploadService;
 use App\Services\MidtransPaymentService;
 use App\Services\OrderPricingService;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +31,7 @@ class OrderController extends Controller
         private CapacityService $capacityService,
         private OrderPricingService $pricingService,
         private MidtransPaymentService $midtransService,
+        private ImageUploadService $imageUploadService,
     ) {}
 
     public function index(Request $request): Response
@@ -38,8 +40,9 @@ class OrderController extends Controller
             ->with(['cake:id,name,slug,image', 'size:id,name', 'flavor:id,name', 'filling:id,name'])
             ->where('user_id', $request->user()->id)
             ->latest('id')
-            ->get()
-            ->map(fn (Order $order): array => [
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (Order $order): array => [
                 'id' => $order->id,
                 'order_number' => $order->order_number,
                 'required_date' => $order->required_date->format('d M Y'),
@@ -199,7 +202,7 @@ class OrderController extends Controller
         $fulfillmentMethod = FulfillmentMethod::from($validated['fulfillment_method']);
 
         $uploadedImagePath = $request->hasFile('uploaded_image') && $cake->allow_image_upload
-            ? $request->file('uploaded_image')->store('orders', 'public')
+            ? $this->imageUploadService->storeAsWebp($request->file('uploaded_image'), 'orders')
             : null;
 
         /** @var array{order: Order, payment: Payment} $created */
@@ -295,6 +298,11 @@ class OrderController extends Controller
     {
         abort_unless($order->user_id === $request->user()->id, 403);
 
+        if ($order->payment_method === PaymentMethod::Midtrans && $order->payment_status !== PaymentStatus::Paid) {
+            $this->midtransService->syncStatus($order);
+            $order->refresh();
+        }
+
         $order->load([
             'cake:id,name,slug,image',
             'size:id,name',
@@ -354,6 +362,19 @@ class OrderController extends Controller
                 'snapScriptUrl' => $this->midtransService->snapScriptUrl(),
             ],
         ]);
+    }
+
+    public function syncPayment(Request $request, Order $order): RedirectResponse
+    {
+        abort_unless($order->user_id === $request->user()->id, 403);
+
+        $status = $this->midtransService->syncStatus($order);
+
+        if ($status === 'settlement' || $status === 'capture') {
+            return back()->with('success', 'Pembayaran berhasil diverifikasi! Pesanan Anda kini sedang diproses.');
+        }
+
+        return back()->with('info', 'Status pembayaran saat ini: '.$order->fresh()->payment_status->label());
     }
 
     private function generateOrderNumber(): string

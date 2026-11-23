@@ -3,6 +3,7 @@ import { CalendarClock, Eye, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
+import { type PaginatedData, PaginationNav } from '@/components/pagination-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,7 +37,7 @@ type StatusOption = {
 };
 
 type Props = {
-    orders: OrderRow[];
+    orders: PaginatedData<OrderRow>;
     selectedStatus: string;
     filters?: {
         status: string;
@@ -340,14 +341,14 @@ export default function AdminOrdersIndex({
                     </div>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+                <div className="overflow-hidden rounded-xl border border-border bg-card">
                     <div className="divide-y divide-border">
-                        {orders.length === 0 ? (
+                        {orders.data.length === 0 ? (
                             <p className="p-8 text-center text-sm text-muted-foreground">
                                 Belum ada pesanan yang sesuai filter saat ini.
                             </p>
                         ) : (
-                            orders.map((order) => (
+                            orders.data.map((order) => (
                                 <div
                                     key={order.id}
                                     className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6"
@@ -358,9 +359,18 @@ export default function AdminOrdersIndex({
                                                 {order.order_number}
                                             </span>
                                             <Badge variant="secondary">
+                                                Pesanan:{' '}
                                                 {order.order_status_label}
                                             </Badge>
-                                            <Badge variant="outline">
+                                            <Badge
+                                                variant={
+                                                    order.payment_status ===
+                                                    'paid'
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                            >
+                                                Bayar:{' '}
                                                 {order.payment_status_label}
                                             </Badge>
                                         </div>
@@ -409,6 +419,15 @@ export default function AdminOrdersIndex({
                         )}
                     </div>
                 </div>
+
+                <PaginationNav
+                    links={orders.links}
+                    from={orders.from}
+                    to={orders.to}
+                    total={orders.total}
+                    lastPage={orders.last_page}
+                    itemLabel="pesanan"
+                />
             </div>
         </>
     );

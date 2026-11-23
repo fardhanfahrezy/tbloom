@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, CreditCard, MessageCircle } from 'lucide-react';
+import { ArrowLeft, CreditCard, MessageCircle, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CakeImage } from '@/components/cake-image-placeholder';
 import { FlashBanner } from '@/components/flash-banner';
@@ -150,13 +150,29 @@ export default function OrderShow({ order, midtrans }: Props) {
                             </Link>
                         </Button>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="secondary">
-                                {order.order_status_label}
-                            </Badge>
-                            <Badge variant="outline">
-                                {order.payment_status_label}
-                            </Badge>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <span className="font-medium text-foreground">
+                                    Status Pesanan:
+                                </span>
+                                <Badge variant="secondary">
+                                    {order.order_status_label}
+                                </Badge>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <span className="font-medium text-foreground">
+                                    Status Pembayaran:
+                                </span>
+                                <Badge
+                                    variant={
+                                        order.payment_status === 'paid'
+                                            ? 'default'
+                                            : 'outline'
+                                    }
+                                >
+                                    {order.payment_status_label}
+                                </Badge>
+                            </div>
                         </div>
                     </div>
 
@@ -392,21 +408,43 @@ export default function OrderShow({ order, midtrans }: Props) {
                             {showMidtransPayButton && (
                                 <div className="space-y-2 pt-2">
                                     {order.snap_token ? (
-                                        <Button
-                                            type="button"
-                                            size="lg"
-                                            className="w-full"
-                                            disabled={!snapReady}
-                                            onClick={handlePayNow}
-                                        >
-                                            <CreditCard
-                                                aria-hidden="true"
-                                                className="mr-2 size-4"
-                                            />
-                                            {snapReady
-                                                ? 'Bayar Sekarang (Midtrans)'
-                                                : 'Memuat Pembayaran...'}
-                                        </Button>
+                                        <div className="space-y-2">
+                                            <Button
+                                                type="button"
+                                                size="lg"
+                                                className="w-full"
+                                                disabled={!snapReady}
+                                                onClick={handlePayNow}
+                                            >
+                                                <CreditCard
+                                                    aria-hidden="true"
+                                                    className="mr-2 size-4"
+                                                />
+                                                {snapReady
+                                                    ? 'Bayar Sekarang (Midtrans)'
+                                                    : 'Memuat Pembayaran...'}
+                                            </Button>
+
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="w-full"
+                                                onClick={() =>
+                                                    router.post(
+                                                        ordersRoutes.syncPayment(
+                                                            order.order_number,
+                                                        ),
+                                                    )
+                                                }
+                                            >
+                                                <RefreshCw
+                                                    aria-hidden="true"
+                                                    className="mr-1.5 size-3.5"
+                                                />
+                                                Cek Status Pembayaran
+                                            </Button>
+                                        </div>
                                     ) : (
                                         <div className="space-y-3 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
                                             <p>

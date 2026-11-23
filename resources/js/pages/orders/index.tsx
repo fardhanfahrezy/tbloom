@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { CalendarClock, Plus } from 'lucide-react';
 import { CakeImage } from '@/components/cake-image-placeholder';
+import { type PaginatedData, PaginationNav } from '@/components/pagination-nav';
 import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ type OrderRow = {
 };
 
 type Props = {
-    orders: OrderRow[];
+    orders: PaginatedData<OrderRow>;
 };
 
 export default function OrdersIndex({ orders }: Props) {
@@ -60,8 +61,8 @@ export default function OrdersIndex({ orders }: Props) {
                         </Button>
                     </div>
 
-                    {orders.length === 0 ? (
-                        <div className="rounded-xl border border-border bg-card p-10 text-center shadow-sm">
+                    {orders.data.length === 0 ? (
+                        <div className="rounded-xl border border-border bg-card p-10 text-center">
                             <p className="text-base font-semibold">
                                 Anda belum memiliki pesanan kue.
                             </p>
@@ -77,7 +78,7 @@ export default function OrdersIndex({ orders }: Props) {
                         </div>
                     ) : (
                         <div className="space-y-4">
-                            {orders.map((order) => (
+                            {orders.data.map((order) => (
                                 <div
                                     key={order.id}
                                     className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"
@@ -95,9 +96,18 @@ export default function OrdersIndex({ orders }: Props) {
                                                     {order.order_number}
                                                 </span>
                                                 <Badge variant="secondary">
+                                                    Pesanan:{' '}
                                                     {order.order_status_label}
                                                 </Badge>
-                                                <Badge variant="outline">
+                                                <Badge
+                                                    variant={
+                                                        order.payment_status ===
+                                                        'paid'
+                                                            ? 'default'
+                                                            : 'outline'
+                                                    }
+                                                >
+                                                    Bayar:{' '}
                                                     {order.payment_status_label}
                                                 </Badge>
                                             </div>
@@ -133,6 +143,15 @@ export default function OrdersIndex({ orders }: Props) {
                                     </div>
                                 </div>
                             ))}
+
+                            <PaginationNav
+                                links={orders.links}
+                                from={orders.from}
+                                to={orders.to}
+                                total={orders.total}
+                                lastPage={orders.last_page}
+                                itemLabel="pesanan"
+                            />
                         </div>
                     )}
                 </main>

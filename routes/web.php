@@ -54,10 +54,15 @@ Route::middleware(['auth', 'verified', 'phone.verified'])->group(function () {
 
 Route::middleware(['auth', 'verified', 'phone.verified', 'role:customer'])->group(function () {
     Route::get('/cakes/{cake:slug}/order', [OrderController::class, 'create'])->name('cakes.order');
-    Route::post('/orders/calculate-preview', [OrderController::class, 'preview'])->name('orders.preview');
+    Route::post('/orders/calculate-preview', [OrderController::class, 'preview'])
+        ->middleware('throttle:60,1')
+        ->name('orders.preview');
     Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order:order_number}', [OrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{order:order_number}/sync-payment', [OrderController::class, 'syncPayment'])
+        ->middleware('throttle:10,1')
+        ->name('orders.sync-payment');
 });
 
 Route::middleware(['auth', 'verified', 'role:admin'])
@@ -101,6 +106,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::patch('orders/payment-fee', [AdminOrderController::class, 'updatePaymentFee'])->name('orders.payment-fee');
         Route::get('orders/{order:order_number}', [AdminOrderController::class, 'show'])->name('orders.show');
         Route::patch('orders/{order:order_number}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('orders/{order:order_number}/sync-payment', [AdminOrderController::class, 'syncPayment'])
+            ->middleware('throttle:15,1')
+            ->name('orders.sync-payment');
     });
 
 Route::middleware(['auth', 'verified', 'role:owner'])

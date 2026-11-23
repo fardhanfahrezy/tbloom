@@ -1,5 +1,5 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FlashBanner } from '@/components/flash-banner';
@@ -125,13 +125,29 @@ export default function AdminOrderShow({ order, statusOptions }: Props) {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                        <Badge variant="secondary">
-                            {order.order_status_label}
-                        </Badge>
-                        <Badge variant="outline">
-                            {order.payment_status_label}
-                        </Badge>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                                Status Pesanan:
+                            </span>
+                            <Badge variant="secondary">
+                                {order.order_status_label}
+                            </Badge>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                                Status Pembayaran:
+                            </span>
+                            <Badge
+                                variant={
+                                    order.payment_status === 'paid'
+                                        ? 'default'
+                                        : 'outline'
+                                }
+                            >
+                                {order.payment_status_label}
+                            </Badge>
+                        </div>
                     </div>
                 </div>
 
@@ -424,6 +440,33 @@ export default function AdminOrderShow({ order, statusOptions }: Props) {
                                     {formatRupiah(order.total_price)}
                                 </span>
                             </div>
+
+                            {order.payment_method === 'midtrans' &&
+                                order.payment_status !== 'paid' && (
+                                    <div className="border-t border-border pt-3">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="w-full"
+                                            onClick={() =>
+                                                router.post(
+                                                    admin.orders.syncPayment({
+                                                        order: order.order_number,
+                                                    }),
+                                                    {},
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        >
+                                            <RefreshCw
+                                                aria-hidden="true"
+                                                className="mr-1.5 size-3.5"
+                                            />
+                                            Cek Status Midtrans
+                                        </Button>
+                                    </div>
+                                )}
                         </section>
                     </div>
                 </div>

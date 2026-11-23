@@ -2,13 +2,21 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use App\Models\Payment;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class MidtransPaymentService
 {
+    public function __construct(
+        private CapacityService $capacityService,
+    ) {}
+
     public function isConfigured(): bool
     {
         return filled(config('services.midtrans.server_key')) && filled(config('services.midtrans.client_key'));
@@ -98,6 +106,142 @@ class MidtransPaymentService
         }
 
         return null;
+    }
+
+    public function apiBaseUrl(): string
+    {
+        return (bool) config('services.midtrans.is_production', false)
+            ? 'https://api.midtrans.com'
+            : 'https://api.sandbox.midtrans.com';
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    public function applyTransactionStatus(Order $order, array $payload): bool
+    {
+        $transactionStatus = (string) ($payload['transaction_status'] ?? '');
+        $fraudStatus = (string) ($payload['fraud_status'] ?? 'accept');
+        $transactionId = $payload['transaction_id'] ?? null;
+        $paymentType = $payload['payment_type'] ?? null;
+
+        $shouldReleaseCapacity = false;
+
+        DB::transaction(function () use (
+            $order,
+            $transactionStatus,
+            $fraudStatus,
+            $transactionId,
+            $paymentType,
+            $payload,
+            &$shouldReleaseCapacity,
+        ): void {
+            $previousOrderStatus = $order->order_status;
+
+            [$paymentRecordStatus, $paymentStatus, $orderStatus, $notes] = match (true) {
+                $transactionStatus === 'capture' && $fraudStatus === 'accept',
+                $transactionStatus === 'settlement' => [
+                    'settlement',
+                    PaymentStatus::Paid,
+                    OrderStatus::PaymentConfirmed,
+                    'Pembayaran Midtrans berhasil dikonfirmasi.',
+                ],
+                $transactionStatus === 'pending' => [
+                    'pending',
+                    PaymentStatus::Pending,
+                    OrderStatus::AwaitingPayment,
+                    'Menunggu penyelesaian pembayaran di Midtrans.',
+                ],
+                $transactionStatus === 'expire' => [
+                    'expire',
+                    PaymentStatus::Expired,
+                    OrderStatus::Rejected,
+                    'Pembayaran Midtrans kedaluwarsa; kapasitas dikembalikan.',
+                ],
+                in_array($transactionStatus, ['cancel', 'deny'], true) => [
+                    $transactionStatus,
+                    PaymentStatus::Failed,
+                    OrderStatus::Rejected,
+                    "Pembayaran Midtrans ({$transactionStatus}); kapasitas dikembalikan.",
+                ],
+                default => [
+                    $transactionStatus ?: 'pending',
+                    $order->payment_status,
+                    $order->order_status,
+                    'Notifikasi status Midtrans diterima.',
+                ],
+            };
+
+            if ($order->payment !== null) {
+                $order->payment->update([
+                    'midtrans_transaction_id' => is_string($transactionId) ? $transactionId : $order->payment->midtrans_transaction_id,
+                    'payment_type' => is_string($paymentType) ? $paymentType : $order->payment->payment_type,
+                    'status' => $paymentRecordStatus,
+                    'raw_response' => $payload,
+                    'paid_at' => $paymentStatus === PaymentStatus::Paid ? ($order->payment->paid_at ?? now()) : $order->payment->paid_at,
+                ]);
+            }
+
+            $order->update([
+                'payment_status' => $paymentStatus->value,
+                'order_status' => $orderStatus->value,
+            ]);
+
+            if ($previousOrderStatus !== $orderStatus) {
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'changed_by_user_id' => null,
+                    'from_status' => $previousOrderStatus->value,
+                    'to_status' => $orderStatus->value,
+                    'notes' => $notes,
+                ]);
+            }
+
+            if ($orderStatus === OrderStatus::Rejected) {
+                $shouldReleaseCapacity = true;
+            }
+        });
+
+        if ($shouldReleaseCapacity) {
+            $this->capacityService->releaseForOrder($order);
+        }
+
+        return true;
+    }
+
+    public function syncStatus(Order $order): ?string
+    {
+        $serverKey = (string) config('services.midtrans.server_key', '');
+
+        if ($serverKey === '' || ! filled($order->order_number)) {
+            return null;
+        }
+
+        $apiUrl = $this->apiBaseUrl().'/v2/'.$order->order_number.'/status';
+
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(10)
+                ->get($apiUrl);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            /** @var array<string, mixed> $data */
+            $data = (array) $response->json();
+            $this->applyTransactionStatus($order, $data);
+
+            return (string) ($data['transaction_status'] ?? null);
+        } catch (\Throwable $exception) {
+            Log::warning('Midtrans syncStatus error', [
+                'order_number' => $order->order_number,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 
     public function verifySignature(
