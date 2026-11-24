@@ -36,6 +36,8 @@ class StoreOrderRequest extends FormRequest
             'uploaded_image' => ['nullable', 'image', 'max:2048'],
             'fulfillment_method' => ['required', Rule::enum(FulfillmentMethod::class)],
             'delivery_address' => ['nullable', 'string', 'max:500'],
+            'delivery_latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'delivery_longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'delivery_time' => [
                 'required',
                 'string',
@@ -156,6 +158,10 @@ class StoreOrderRequest extends FormRequest
 
         if ($fulfillment === FulfillmentMethod::Delivery->value && blank($this->input('delivery_address'))) {
             $validator->errors()->add('delivery_address', 'Alamat pengiriman wajib diisi untuk metode Delivery.');
+        }
+
+        if ($fulfillment === FulfillmentMethod::Delivery->value && ($this->input('delivery_latitude') === null || $this->input('delivery_longitude') === null)) {
+            $validator->errors()->add('delivery_address', 'Pilih lokasi tujuan di peta agar ongkos kirim dapat dihitung.');
         }
 
         if ($fulfillment === FulfillmentMethod::Delivery->value && $payment === PaymentMethod::Cash->value) {

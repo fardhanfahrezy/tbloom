@@ -35,6 +35,41 @@ class CatalogSeeder extends Seeder
             ['value' => '4000'],
         );
 
+        StoreSetting::query()->firstOrCreate(
+            ['key' => 'store_address'],
+            ['value' => 'Jl. Mayor Sastraatmaja No.2, Margadadi, Kec. Indramayu, Kabupaten Indramayu, Jawa Barat 45211'],
+        );
+
+        StoreSetting::query()->firstOrCreate(
+            ['key' => 'store_latitude'],
+            ['value' => '-6.3264500'],
+        );
+
+        StoreSetting::query()->firstOrCreate(
+            ['key' => 'store_longitude'],
+            ['value' => '108.3200500'],
+        );
+
+        StoreSetting::query()->firstOrCreate(
+            ['key' => 'shipping_base_fee'],
+            ['value' => '10000'],
+        );
+
+        StoreSetting::query()->firstOrCreate(
+            ['key' => 'shipping_base_distance_km'],
+            ['value' => '2'],
+        );
+
+        StoreSetting::query()->firstOrCreate(
+            ['key' => 'shipping_rate_per_km'],
+            ['value' => '3000'],
+        );
+
+        StoreSetting::query()->firstOrCreate(
+            ['key' => 'shipping_max_distance_km'],
+            ['value' => '0'],
+        );
+
         $categories = [
             ['name' => 'Korean Bento Cake', 'slug' => 'korean-bento-cake'],
             ['name' => 'Vintage Cake', 'slug' => 'vintage-cake'],

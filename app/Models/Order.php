@@ -32,6 +32,9 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $uploaded_image
  * @property FulfillmentMethod $fulfillment_method
  * @property string|null $delivery_address
+ * @property float|null $delivery_latitude
+ * @property float|null $delivery_longitude
+ * @property float|null $delivery_distance_km
  * @property CarbonImmutable $delivery_date
  * @property string $delivery_time
  * @property PaymentMethod $payment_method
@@ -39,6 +42,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $size_price_snapshot
  * @property int $flavor_price_snapshot
  * @property int $filling_price_snapshot
+ * @property int $delivery_fee
  * @property int $payment_fee
  * @property int $total_price
  * @property PaymentStatus $payment_status
@@ -64,6 +68,9 @@ use Illuminate\Support\Facades\Storage;
     'uploaded_image',
     'fulfillment_method',
     'delivery_address',
+    'delivery_latitude',
+    'delivery_longitude',
+    'delivery_distance_km',
     'delivery_date',
     'delivery_time',
     'payment_method',
@@ -71,6 +78,7 @@ use Illuminate\Support\Facades\Storage;
     'size_price_snapshot',
     'flavor_price_snapshot',
     'filling_price_snapshot',
+    'delivery_fee',
     'payment_fee',
     'total_price',
     'payment_status',
@@ -96,6 +104,10 @@ class Order extends Model
             'size_price_snapshot' => 'integer',
             'flavor_price_snapshot' => 'integer',
             'filling_price_snapshot' => 'integer',
+            'delivery_latitude' => 'float',
+            'delivery_longitude' => 'float',
+            'delivery_distance_km' => 'float',
+            'delivery_fee' => 'integer',
             'payment_fee' => 'integer',
             'total_price' => 'integer',
             'capacity_released_at' => 'datetime',

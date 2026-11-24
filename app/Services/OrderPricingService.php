@@ -31,6 +31,7 @@ class OrderPricingService
      *     flavor_price: int,
      *     filling_price: int,
      *     subtotal: int,
+     *     delivery_fee: int,
      *     payment_fee: int,
      *     total_price: int
      * }
@@ -41,6 +42,7 @@ class OrderPricingService
         ?int $flavorId,
         ?int $fillingId,
         PaymentMethod $paymentMethod,
+        int $deliveryFee = 0,
     ): array {
         $sizePrice = $this->resolveOptionPrice($cake->sizes()->where('sizes.id', $sizeId)->first()?->pivot?->getAttribute('additional_price'));
         $flavorPrice = $this->resolveOptionPrice($cake->flavors()->where('flavors.id', $flavorId)->first()?->pivot?->getAttribute('additional_price'));
@@ -48,8 +50,10 @@ class OrderPricingService
 
         $basePrice = $cake->base_price;
         $subtotal = $basePrice + $sizePrice + $flavorPrice + $fillingPrice;
+        $normalizedDeliveryFee = max(0, $deliveryFee);
+        $paymentBase = $subtotal + $normalizedDeliveryFee;
         $paymentFee = $paymentMethod === PaymentMethod::Midtrans
-            ? $this->calculateMidtransFee($subtotal)
+            ? $this->calculateMidtransFee($paymentBase)
             : 0;
 
         return [
@@ -58,8 +62,9 @@ class OrderPricingService
             'flavor_price' => $flavorPrice,
             'filling_price' => $fillingPrice,
             'subtotal' => $subtotal,
+            'delivery_fee' => $normalizedDeliveryFee,
             'payment_fee' => $paymentFee,
-            'total_price' => $subtotal + $paymentFee,
+            'total_price' => $paymentBase + $paymentFee,
         ];
     }
 

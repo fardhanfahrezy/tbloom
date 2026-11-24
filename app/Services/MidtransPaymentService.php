@@ -54,10 +54,16 @@ class MidtransPaymentService
             'item_details' => [
                 [
                     'id' => 'CAKE-'.$order->cake_id,
-                    'price' => $order->total_price - $order->payment_fee,
+                    'price' => $order->total_price - $order->delivery_fee - $order->payment_fee,
                     'quantity' => 1,
                     'name' => mb_substr($order->cake->name, 0, 50),
                 ],
+                ...($order->delivery_fee > 0 ? [[
+                    'id' => 'DELIVERY-FEE',
+                    'price' => $order->delivery_fee,
+                    'quantity' => 1,
+                    'name' => 'Ongkos Kirim',
+                ]] : []),
                 ...($order->payment_fee > 0 ? [[
                     'id' => 'PAYMENT-FEE',
                     'price' => $order->payment_fee,

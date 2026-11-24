@@ -1,7 +1,8 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeliveryMap } from '@/components/delivery-map';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,9 @@ type Props = {
         fulfillment_method: string;
         fulfillment_label: string;
         delivery_address: string | null;
+        delivery_latitude: number | null;
+        delivery_longitude: number | null;
+        delivery_distance_km: number | null;
         recipient_name: string;
         recipient_age: number | null;
         cake_message: string;
@@ -51,6 +55,7 @@ type Props = {
         size_price_snapshot: number;
         flavor_price_snapshot: number;
         filling_price_snapshot: number;
+        delivery_fee: number;
         payment_fee: number;
         total_price: number;
         customer: {
@@ -66,9 +71,18 @@ type Props = {
         histories: HistoryRow[];
     };
     statusOptions: StatusOption[];
+    storeLocation: {
+        address: string;
+        latitude: number;
+        longitude: number;
+    };
 };
 
-export default function AdminOrderShow({ order, statusOptions }: Props) {
+export default function AdminOrderShow({
+    order,
+    statusOptions,
+    storeLocation,
+}: Props) {
     const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
 
     const form = useForm({
@@ -236,13 +250,57 @@ export default function AdminOrderShow({ order, statusOptions }: Props) {
                                     </dd>
                                 </div>
                                 {order.delivery_address && (
-                                    <div className="space-y-1 sm:col-span-2">
-                                        <dt className="type-meta text-muted-foreground">
-                                            Alamat Pengiriman
-                                        </dt>
+                                    <div className="space-y-2 sm:col-span-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <dt className="type-meta text-muted-foreground">
+                                                Alamat Pengiriman
+                                                {order.delivery_distance_km !==
+                                                null
+                                                    ? ` (${order.delivery_distance_km} km)`
+                                                    : ''}
+                                            </dt>
+                                            {order.delivery_latitude !== null &&
+                                                order.delivery_longitude !==
+                                                    null && (
+                                                    <Button
+                                                        asChild
+                                                        size="sm"
+                                                        variant="outline"
+                                                    >
+                                                        <a
+                                                            href={`https://www.google.com/maps?q=${order.delivery_latitude},${order.delivery_longitude}`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                        >
+                                                            <ExternalLink
+                                                                aria-hidden="true"
+                                                                className="mr-1.5 size-3.5"
+                                                            />
+                                                            Buka di Google Maps
+                                                        </a>
+                                                    </Button>
+                                                )}
+                                        </div>
                                         <dd className="max-w-[65ch] leading-relaxed font-medium">
                                             {order.delivery_address}
                                         </dd>
+                                        {order.delivery_latitude !== null &&
+                                            order.delivery_longitude !==
+                                                null && (
+                                                <DeliveryMap
+                                                    storeLocation={
+                                                        storeLocation
+                                                    }
+                                                    destination={{
+                                                        latitude:
+                                                            order.delivery_latitude,
+                                                        longitude:
+                                                            order.delivery_longitude,
+                                                    }}
+                                                    interactive={false}
+                                                    className="mt-2 h-56 sm:h-64"
+                                                />
+                                            )}
                                     </div>
                                 )}
                                 {order.special_notes && (
@@ -425,6 +483,19 @@ export default function AdminOrderShow({ order, statusOptions }: Props) {
                                         )}
                                     </span>
                                 </div>
+                                {order.delivery_fee > 0 && (
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Ongkos Kirim
+                                            {order.delivery_distance_km !== null
+                                                ? ` (${order.delivery_distance_km} km)`
+                                                : ''}
+                                        </span>
+                                        <span className="tabular-nums">
+                                            {formatRupiah(order.delivery_fee)}
+                                        </span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">
                                         Fee Midtrans

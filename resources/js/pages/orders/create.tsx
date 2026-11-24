@@ -7,13 +7,17 @@ import {
     CheckCircle2,
     ChevronUp,
     CreditCard,
+    LocateFixed,
     Lock,
+    MapPin,
+    Search,
     Truck,
     X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { CakeImage } from '@/components/cake-image-placeholder';
+import { DeliveryMap } from '@/components/delivery-map';
 import InputError from '@/components/input-error';
 import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +39,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn, formatRupiah } from '@/lib/utils';
 import cakesRoutes from '@/routes/cakes';
 import orders from '@/routes/orders';
+import ordersShipping from '@/routes/orders/shipping';
 
 type OptionItem = {
     id: number;
@@ -74,10 +79,37 @@ type Props = {
         type: string;
         value: number;
     };
+    storeLocation: {
+        address: string;
+        latitude: number;
+        longitude: number;
+    };
+    shippingConfig: {
+        base_fee: number;
+        base_distance_km: number;
+        rate_per_km: number;
+        max_distance_km: number;
+    };
     customer: {
         name: string;
         phone: string | null;
     };
+};
+
+type AddressCandidate = {
+    display_name: string;
+    latitude: number;
+    longitude: number;
+};
+
+type ShippingPreview = {
+    success: boolean;
+    within_range: boolean;
+    distance_km: number;
+    duration_minutes: number;
+    delivery_fee: number;
+    geometry: [number, number][];
+    message: string | null;
 };
 
 type PreviewResponse = {
@@ -87,9 +119,11 @@ type PreviewResponse = {
         flavor_price: number;
         filling_price: number;
         subtotal: number;
+        delivery_fee: number;
         payment_fee: number;
         total_price: number;
     };
+    shipping: ShippingPreview | null;
     date: {
         valid: boolean;
         available: boolean;
@@ -137,11 +171,22 @@ export default function OrderCreate({
     earliestDateLabel,
     unavailableDates = [],
     feeConfig,
+    storeLocation,
+    shippingConfig,
     customer,
 }: Props) {
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [stepError, setStepError] = useState<string | null>(null);
     const [previewRetryKey, setPreviewRetryKey] = useState(0);
+    const [addressQuery, setAddressQuery] = useState('');
+    const [addressSuggestions, setAddressSuggestions] = useState<
+        AddressCandidate[]
+    >([]);
+    const [searchingAddress, setSearchingAddress] = useState(false);
+    const [locatingGps, setLocatingGps] = useState(false);
+    const [addressSearchError, setAddressSearchError] = useState<string | null>(
+        null,
+    );
 
     const earliestDateObj = useMemo(
         () => parseLocalYmd(earliestDate),
@@ -177,6 +222,8 @@ export default function OrderCreate({
         uploaded_image: File | null;
         fulfillment_method: 'pickup' | 'delivery';
         delivery_address: string;
+        delivery_latitude: number | null;
+        delivery_longitude: number | null;
         delivery_time: string;
         payment_method: 'cash' | 'midtrans';
     }>({
@@ -192,6 +239,8 @@ export default function OrderCreate({
         uploaded_image: null,
         fulfillment_method: 'pickup',
         delivery_address: '',
+        delivery_latitude: null,
+        delivery_longitude: null,
         delivery_time: timeSlots[0]?.label ?? '',
         payment_method: 'cash',
     });
@@ -234,6 +283,8 @@ export default function OrderCreate({
                 flavor_id: form.data.flavor_id,
                 filling_id: form.data.filling_id,
                 fulfillment_method: form.data.fulfillment_method,
+                delivery_latitude: form.data.delivery_latitude,
+                delivery_longitude: form.data.delivery_longitude,
                 payment_method: form.data.payment_method,
             }),
         })
@@ -270,6 +321,8 @@ export default function OrderCreate({
         form.data.flavor_id,
         form.data.filling_id,
         form.data.fulfillment_method,
+        form.data.delivery_latitude,
+        form.data.delivery_longitude,
         form.data.payment_method,
         previewRetryKey,
     ]);
@@ -294,8 +347,130 @@ export default function OrderCreate({
         flavor_price: selectedFlavor?.additional_price ?? 0,
         filling_price: selectedFilling?.additional_price ?? 0,
         subtotal: fallbackSubtotal,
+        delivery_fee: 0,
         payment_fee: 0,
         total_price: fallbackSubtotal,
+    };
+
+    const handleSearchAddress = async () => {
+        const trimmed = addressQuery.trim();
+        if (trimmed.length < 3) {
+            setAddressSearchError(
+                'Ketik minimal 3 huruf untuk mencari alamat.',
+            );
+
+            return;
+        }
+
+        setSearchingAddress(true);
+        setAddressSearchError(null);
+
+        try {
+            const url = new URL(
+                ordersShipping.search().url,
+                window.location.origin,
+            );
+            url.searchParams.set('q', trimmed);
+
+            const res = await fetch(url.toString(), {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (!res.ok) {
+                throw new Error('Search failed');
+            }
+
+            const data = (await res.json()) as {
+                results: AddressCandidate[];
+            };
+            setAddressSuggestions(data.results);
+
+            if (data.results.length === 0) {
+                setAddressSearchError(
+                    'Alamat tidak ditemukan. Coba tambah nama kecamatan/kota atau geser pin di peta.',
+                );
+            }
+        } catch {
+            setAddressSearchError(
+                'Gagal mencari alamat. Anda tetap dapat memilih titik langsung di peta.',
+            );
+        } finally {
+            setSearchingAddress(false);
+        }
+    };
+
+    const handleSelectSuggestion = (candidate: AddressCandidate) => {
+        form.setData((prev) => ({
+            ...prev,
+            delivery_address: candidate.display_name,
+            delivery_latitude: candidate.latitude,
+            delivery_longitude: candidate.longitude,
+        }));
+        setAddressSuggestions([]);
+        setAddressSearchError(null);
+    };
+
+    const handleMapSelectLocation = async (
+        latitude: number,
+        longitude: number,
+    ) => {
+        form.setData((prev) => ({
+            ...prev,
+            delivery_latitude: latitude,
+            delivery_longitude: longitude,
+        }));
+
+        try {
+            const url = new URL(
+                ordersShipping.reverse().url,
+                window.location.origin,
+            );
+            url.searchParams.set('latitude', String(latitude));
+            url.searchParams.set('longitude', String(longitude));
+
+            const res = await fetch(url.toString(), {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (res.ok) {
+                const data = (await res.json()) as { address: string | null };
+                if (data.address) {
+                    form.setData('delivery_address', data.address);
+                }
+            }
+        } catch {
+            // Keep manual address input if reverse geocode fails.
+        }
+    };
+
+    const handleUseCurrentLocation = () => {
+        if (!navigator.geolocation) {
+            setAddressSearchError(
+                'Browser Anda tidak mendukung deteksi lokasi GPS. Pilih titik langsung di peta.',
+            );
+
+            return;
+        }
+
+        setLocatingGps(true);
+        setAddressSearchError(null);
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                setLocatingGps(false);
+                void handleMapSelectLocation(
+                    Number(position.coords.latitude.toFixed(7)),
+                    Number(position.coords.longitude.toFixed(7)),
+                );
+            },
+            () => {
+                setLocatingGps(false);
+                setAddressSearchError(
+                    'Gagal mengakses lokasi GPS. Pastikan izin lokasi aktif atau klik titik di peta.',
+                );
+            },
+            { enableHighAccuracy: true, timeout: 10000 },
+        );
     };
 
     const handleNextFromStep1 = () => {
@@ -365,10 +540,43 @@ export default function OrderCreate({
             !form.data.delivery_address.trim()
         ) {
             setStepError(
-                'Alamat pengiriman wajib diisi untuk metode Delivery.',
+                'Alamat pengiriman wajib diisi untuk metode pengiriman.',
             );
 
             return;
+        }
+
+        if (form.data.fulfillment_method === 'delivery') {
+            if (
+                form.data.delivery_latitude === null ||
+                form.data.delivery_longitude === null
+            ) {
+                setStepError(
+                    'Pilih alamat dari hasil pencarian atau klik titik tujuan di peta agar ongkos kirim dapat dihitung.',
+                );
+
+                return;
+            }
+
+            if (loadingPreview) {
+                setStepError(
+                    'Sedang menghitung jarak & ongkos kirim. Tunggu sebentar.',
+                );
+
+                return;
+            }
+
+            if (
+                !preview?.shipping?.success ||
+                !preview?.shipping?.within_range
+            ) {
+                setStepError(
+                    preview?.shipping?.message ??
+                        'Ongkos kirim belum dapat dihitung. Coba geser pin ke jalan terdekat.',
+                );
+
+                return;
+            }
         }
 
         if (!form.data.delivery_time) {
@@ -624,6 +832,22 @@ export default function OrderCreate({
                                             <span className="font-medium tabular-nums">
                                                 {formatRupiah(
                                                     pricing.filling_price,
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {form.data.fulfillment_method ===
+                                        'delivery' && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">
+                                                Ongkos Kirim
+                                                {preview?.shipping?.success
+                                                    ? ` (${preview.shipping.distance_km} km)`
+                                                    : ''}
+                                            </span>
+                                            <span className="font-medium tabular-nums">
+                                                {formatRupiah(
+                                                    pricing.delivery_fee,
                                                 )}
                                             </span>
                                         </div>
@@ -1270,31 +1494,260 @@ export default function OrderCreate({
 
                                         {form.data.fulfillment_method ===
                                             'delivery' && (
-                                            <div className="space-y-2">
-                                                <Label htmlFor="delivery_address">
-                                                    Alamat Pengiriman Lengkap
-                                                </Label>
-                                                <Textarea
-                                                    id="delivery_address"
-                                                    rows={3}
-                                                    value={
-                                                        form.data
-                                                            .delivery_address
-                                                    }
-                                                    onChange={(e) =>
-                                                        form.setData(
-                                                            'delivery_address',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="Jalan, nomor rumah, patokan, kecamatan..."
-                                                />
-                                                <InputError
-                                                    message={
-                                                        form.errors
-                                                            .delivery_address
-                                                    }
-                                                />
+                                            <div className="space-y-4 rounded-xl border border-border bg-muted/25 p-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="address_search">
+                                                        Cari Alamat Pengiriman
+                                                    </Label>
+                                                    <div className="flex gap-2">
+                                                        <Input
+                                                            id="address_search"
+                                                            value={addressQuery}
+                                                            onChange={(e) =>
+                                                                setAddressQuery(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            onKeyDown={(e) => {
+                                                                if (
+                                                                    e.key ===
+                                                                    'Enter'
+                                                                ) {
+                                                                    e.preventDefault();
+                                                                    void handleSearchAddress();
+                                                                }
+                                                            }}
+                                                            placeholder="Contoh: Jl. Sudirman, Indramayu"
+                                                        />
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            disabled={
+                                                                searchingAddress
+                                                            }
+                                                            onClick={() =>
+                                                                void handleSearchAddress()
+                                                            }
+                                                        >
+                                                            <Search
+                                                                aria-hidden="true"
+                                                                className="mr-1.5 size-4"
+                                                            />
+                                                            {searchingAddress
+                                                                ? 'Mencari...'
+                                                                : 'Cari'}
+                                                        </Button>
+                                                    </div>
+                                                    {addressSearchError && (
+                                                        <p className="text-xs text-destructive">
+                                                            {addressSearchError}
+                                                        </p>
+                                                    )}
+                                                    {addressSuggestions.length >
+                                                        0 && (
+                                                        <ul className="divide-y divide-border rounded-lg border border-border bg-card text-xs shadow-sm">
+                                                            {addressSuggestions.map(
+                                                                (
+                                                                    candidate,
+                                                                    idx,
+                                                                ) => (
+                                                                    <li
+                                                                        key={`${candidate.latitude}-${candidate.longitude}-${idx}`}
+                                                                    >
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                handleSelectSuggestion(
+                                                                                    candidate,
+                                                                                )
+                                                                            }
+                                                                            className="flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors hover:bg-muted/60"
+                                                                        >
+                                                                            <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                                                                            <span>
+                                                                                {
+                                                                                    candidate.display_name
+                                                                                }
+                                                                            </span>
+                                                                        </button>
+                                                                    </li>
+                                                                ),
+                                                            )}
+                                                        </ul>
+                                                    )}
+                                                </div>
+
+                                                <div className="space-y-1.5">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div>
+                                                            <Label>
+                                                                Titik Lokasi di
+                                                                Peta
+                                                            </Label>
+                                                            <p className="type-meta text-muted-foreground">
+                                                                Klik peta atau
+                                                                geser pin Tujuan
+                                                            </p>
+                                                        </div>
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            disabled={
+                                                                locatingGps
+                                                            }
+                                                            onClick={
+                                                                handleUseCurrentLocation
+                                                            }
+                                                        >
+                                                            <LocateFixed
+                                                                aria-hidden="true"
+                                                                className="mr-1.5 size-3.5"
+                                                            />
+                                                            {locatingGps
+                                                                ? 'Mencari Lokasi...'
+                                                                : 'Gunakan Lokasi Saat Ini'}
+                                                        </Button>
+                                                    </div>
+                                                    <DeliveryMap
+                                                        storeLocation={
+                                                            storeLocation
+                                                        }
+                                                        destination={
+                                                            form.data
+                                                                .delivery_latitude !==
+                                                                null &&
+                                                            form.data
+                                                                .delivery_longitude !==
+                                                                null
+                                                                ? {
+                                                                      latitude:
+                                                                          form
+                                                                              .data
+                                                                              .delivery_latitude,
+                                                                      longitude:
+                                                                          form
+                                                                              .data
+                                                                              .delivery_longitude,
+                                                                  }
+                                                                : null
+                                                        }
+                                                        routeGeometry={
+                                                            preview?.shipping
+                                                                ?.geometry ?? []
+                                                        }
+                                                        onSelectLocation={(
+                                                            lat,
+                                                            lng,
+                                                        ) =>
+                                                            void handleMapSelectLocation(
+                                                                lat,
+                                                                lng,
+                                                            )
+                                                        }
+                                                    />
+                                                </div>
+
+                                                {form.data.delivery_latitude !==
+                                                    null &&
+                                                    form.data
+                                                        .delivery_longitude !==
+                                                        null && (
+                                                        <div className="rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs">
+                                                            {loadingPreview ? (
+                                                                <p className="text-muted-foreground">
+                                                                    Menghitung
+                                                                    jarak &amp;
+                                                                    ongkos
+                                                                    kirim...
+                                                                </p>
+                                                            ) : preview
+                                                                  ?.shipping
+                                                                  ?.success &&
+                                                              preview.shipping
+                                                                  .within_range ? (
+                                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                    <span className="type-numeral text-muted-foreground">
+                                                                        Jarak
+                                                                        rute:{' '}
+                                                                        <strong className="text-foreground">
+                                                                            {
+                                                                                preview
+                                                                                    .shipping
+                                                                                    .distance_km
+                                                                            }{' '}
+                                                                            km
+                                                                        </strong>{' '}
+                                                                        (~
+                                                                        {
+                                                                            preview
+                                                                                .shipping
+                                                                                .duration_minutes
+                                                                        }{' '}
+                                                                        menit)
+                                                                    </span>
+                                                                    <span className="type-numeral font-semibold text-primary">
+                                                                        Ongkir:{' '}
+                                                                        {formatRupiah(
+                                                                            preview
+                                                                                .shipping
+                                                                                .delivery_fee,
+                                                                        )}
+                                                                    </span>
+                                                                </div>
+                                                            ) : (
+                                                                <p className="text-destructive">
+                                                                    {preview
+                                                                        ?.shipping
+                                                                        ?.message ??
+                                                                        'Gagal menghitung rute pengiriman. Geser pin ke jalan terdekat.'}
+                                                                </p>
+                                                            )}
+                                                            <p className="type-meta mt-1 text-muted-foreground">
+                                                                Tarif dasar{' '}
+                                                                {formatRupiah(
+                                                                    shippingConfig.base_fee,
+                                                                )}{' '}
+                                                                (s.d.{' '}
+                                                                {
+                                                                    shippingConfig.base_distance_km
+                                                                }{' '}
+                                                                km) +{' '}
+                                                                {formatRupiah(
+                                                                    shippingConfig.rate_per_km,
+                                                                )}
+                                                                /km berikutnya.
+                                                            </p>
+                                                        </div>
+                                                    )}
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="delivery_address">
+                                                        Detail Alamat Pengiriman
+                                                    </Label>
+                                                    <Textarea
+                                                        id="delivery_address"
+                                                        rows={2}
+                                                        value={
+                                                            form.data
+                                                                .delivery_address
+                                                        }
+                                                        onChange={(e) =>
+                                                            form.setData(
+                                                                'delivery_address',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        placeholder="Lengkapi nomor rumah, blok, atau patokan..."
+                                                    />
+                                                    <InputError
+                                                        message={
+                                                            form.errors
+                                                                .delivery_address
+                                                        }
+                                                    />
+                                                </div>
                                             </div>
                                         )}
 
@@ -1608,6 +2061,20 @@ export default function OrderCreate({
                                             {formatRupiah(
                                                 pricing.filling_price,
                                             )}
+                                        </span>
+                                    </div>
+                                )}
+                                {form.data.fulfillment_method ===
+                                    'delivery' && (
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Ongkos Kirim
+                                            {preview?.shipping?.success
+                                                ? ` (${preview.shipping.distance_km} km)`
+                                                : ''}
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {formatRupiah(pricing.delivery_fee)}
                                         </span>
                                     </div>
                                 )}

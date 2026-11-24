@@ -51,4 +51,10 @@ return [
         'admin_number' => env('WHATSAPP_ADMIN_NUMBER'),
     ],
 
+    'osm' => [
+        'nominatim_url' => env('OSM_NOMINATIM_URL', 'https://nominatim.openstreetmap.org'),
+        'osrm_url' => env('OSM_OSRM_URL', 'https://router.project-osrm.org'),
+        'user_agent' => env('OSM_USER_AGENT', 'TBloomCakeApp/1.0'),
+    ],
+
 ];

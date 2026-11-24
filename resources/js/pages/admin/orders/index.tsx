@@ -1,6 +1,14 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { CalendarClock, Eye, Search, SlidersHorizontal, X } from 'lucide-react';
+import {
+    CalendarClock,
+    Eye,
+    MapPin,
+    Search,
+    SlidersHorizontal,
+    X,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { DeliveryMap } from '@/components/delivery-map';
 import { FlashBanner } from '@/components/flash-banner';
 import InputError from '@/components/input-error';
 import { type PaginatedData, PaginationNav } from '@/components/pagination-nav';
@@ -16,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { formatRupiah } from '@/lib/utils';
 import admin from '@/routes/admin';
+import ordersShipping from '@/routes/orders/shipping';
 
 type OrderRow = {
     id: number;
@@ -54,6 +63,17 @@ type Props = {
         type: string;
         value: number;
     };
+    storeLocation: {
+        address: string;
+        latitude: number;
+        longitude: number;
+    };
+    shippingConfig: {
+        base_fee: number;
+        base_distance_km: number;
+        rate_per_km: number;
+        max_distance_km: number;
+    };
 };
 
 export default function AdminOrdersIndex({
@@ -62,8 +82,16 @@ export default function AdminOrdersIndex({
     filters = { status: selectedStatus, search: '', date: '' },
     statusOptions,
     feeConfig,
+    storeLocation,
+    shippingConfig,
 }: Props) {
     const [showFeeSettings, setShowFeeSettings] = useState(false);
+    const [showShippingSettings, setShowShippingSettings] = useState(false);
+    const [storeSearchQuery, setStoreSearchQuery] = useState('');
+    const [searchingStore, setSearchingStore] = useState(false);
+    const [storeCandidates, setStoreCandidates] = useState<
+        { display_name: string; latitude: number; longitude: number }[]
+    >([]);
     const [searchQuery, setSearchQuery] = useState(filters.search);
     const [filterDate, setFilterDate] = useState(filters.date);
 
@@ -197,6 +225,16 @@ export default function AdminOrdersIndex({
         midtrans_fee_value: feeConfig.value,
     });
 
+    const shippingForm = useForm({
+        store_address: storeLocation.address,
+        store_latitude: storeLocation.latitude,
+        store_longitude: storeLocation.longitude,
+        shipping_base_fee: shippingConfig.base_fee,
+        shipping_base_distance_km: shippingConfig.base_distance_km,
+        shipping_rate_per_km: shippingConfig.rate_per_km,
+        shipping_max_distance_km: shippingConfig.max_distance_km,
+    });
+
     const applyFilters = (
         status: string,
         searchValue: string,
@@ -224,6 +262,73 @@ export default function AdminOrdersIndex({
         });
     };
 
+    const saveShippingSettings = (event: React.FormEvent) => {
+        event.preventDefault();
+        shippingForm.patch(admin.orders.shippingSettings().url, {
+            preserveScroll: true,
+            onSuccess: () => setShowShippingSettings(false),
+        });
+    };
+
+    const searchStoreAddress = async () => {
+        const trimmed = storeSearchQuery.trim();
+        if (trimmed.length < 3) {
+            return;
+        }
+
+        setSearchingStore(true);
+        try {
+            const url = new URL(
+                ordersShipping.search().url,
+                window.location.origin,
+            );
+            url.searchParams.set('q', trimmed);
+            const res = await fetch(url.toString(), {
+                headers: { Accept: 'application/json' },
+            });
+            if (res.ok) {
+                const data = (await res.json()) as {
+                    results: {
+                        display_name: string;
+                        latitude: number;
+                        longitude: number;
+                    }[];
+                };
+                setStoreCandidates(data.results);
+            }
+        } finally {
+            setSearchingStore(false);
+        }
+    };
+
+    const handleStoreMapPick = async (latitude: number, longitude: number) => {
+        shippingForm.setData((prev) => ({
+            ...prev,
+            store_latitude: latitude,
+            store_longitude: longitude,
+        }));
+
+        try {
+            const url = new URL(
+                ordersShipping.reverse().url,
+                window.location.origin,
+            );
+            url.searchParams.set('latitude', String(latitude));
+            url.searchParams.set('longitude', String(longitude));
+            const res = await fetch(url.toString(), {
+                headers: { Accept: 'application/json' },
+            });
+            if (res.ok) {
+                const data = (await res.json()) as { address: string | null };
+                if (data.address) {
+                    shippingForm.setData('store_address', data.address);
+                }
+            }
+        } catch {
+            // Keep existing store_address if reverse geocode fails.
+        }
+    };
+
     const currentFeeSummary =
         feeConfig.type === 'percent'
             ? `${feeConfig.value}%`
@@ -246,24 +351,337 @@ export default function AdminOrdersIndex({
                         </p>
                     </div>
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-expanded={showFeeSettings}
-                        onClick={() => setShowFeeSettings((prev) => !prev)}
-                    >
-                        <SlidersHorizontal
-                            aria-hidden="true"
-                            className="mr-1.5 size-4"
-                        />
-                        <span className="type-numeral">
-                            Biaya Midtrans ({currentFeeSummary})
-                        </span>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-expanded={showShippingSettings}
+                            onClick={() =>
+                                setShowShippingSettings((prev) => !prev)
+                            }
+                        >
+                            <MapPin
+                                aria-hidden="true"
+                                className="mr-1.5 size-4"
+                            />
+                            <span className="type-numeral">
+                                Tarif Ongkir (
+                                {formatRupiah(shippingConfig.rate_per_km)}/km)
+                            </span>
+                        </Button>
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-expanded={showFeeSettings}
+                            onClick={() => setShowFeeSettings((prev) => !prev)}
+                        >
+                            <SlidersHorizontal
+                                aria-hidden="true"
+                                className="mr-1.5 size-4"
+                            />
+                            <span className="type-numeral">
+                                Biaya Midtrans ({currentFeeSummary})
+                            </span>
+                        </Button>
+                    </div>
                 </div>
 
                 <FlashBanner />
+
+                {showShippingSettings && (
+                    <form
+                        onSubmit={saveShippingSettings}
+                        className="rounded-xl border border-border bg-card p-6 shadow-sm"
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 className="type-card-title">
+                                    Pengaturan Lokasi Toko &amp; Tarif Ongkos
+                                    Kirim
+                                </h2>
+                                <p className="type-meta mt-1 max-w-[65ch] text-muted-foreground">
+                                    Titik asal toko dan rumus tarif otomatis
+                                    berbasis rute OpenStreetMap + OSRM. Isi 0
+                                    pada batas jarak untuk tanpa batas.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label="Tutup pengaturan ongkos kirim"
+                                onClick={() => setShowShippingSettings(false)}
+                            >
+                                <X aria-hidden="true" className="size-4" />
+                            </Button>
+                        </div>
+
+                        <div className="mt-4 space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="store_address_search">
+                                    Cari &amp; Pin Lokasi Toko di Peta
+                                </Label>
+                                <div className="flex gap-2">
+                                    <Input
+                                        id="store_address_search"
+                                        value={storeSearchQuery}
+                                        onChange={(e) =>
+                                            setStoreSearchQuery(e.target.value)
+                                        }
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                void searchStoreAddress();
+                                            }
+                                        }}
+                                        placeholder="Cari alamat toko (mis. Jl. Mayor Sastraatmaja No.2, Indramayu)"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={searchingStore}
+                                        onClick={() =>
+                                            void searchStoreAddress()
+                                        }
+                                    >
+                                        <Search
+                                            aria-hidden="true"
+                                            className="mr-1.5 size-4"
+                                        />
+                                        {searchingStore ? 'Mencari...' : 'Cari'}
+                                    </Button>
+                                </div>
+                                {storeCandidates.length > 0 && (
+                                    <ul className="divide-y divide-border rounded-lg border border-border bg-card text-xs">
+                                        {storeCandidates.map((item, idx) => (
+                                            <li key={`${item.latitude}-${idx}`}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        shippingForm.setData(
+                                                            (prev) => ({
+                                                                ...prev,
+                                                                store_address:
+                                                                    item.display_name,
+                                                                store_latitude:
+                                                                    item.latitude,
+                                                                store_longitude:
+                                                                    item.longitude,
+                                                            }),
+                                                        );
+                                                        setStoreCandidates([]);
+                                                    }}
+                                                    className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-muted/60"
+                                                >
+                                                    <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                                                    <span>
+                                                        {item.display_name}
+                                                    </span>
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                            <DeliveryMap
+                                storeLocation={{
+                                    address: shippingForm.data.store_address,
+                                    latitude: shippingForm.data.store_latitude,
+                                    longitude:
+                                        shippingForm.data.store_longitude,
+                                }}
+                                destination={null}
+                                onSelectLocation={(lat, lng) =>
+                                    void handleStoreMapPick(lat, lng)
+                                }
+                                className="h-56 sm:h-64"
+                            />
+                            <p className="type-meta text-muted-foreground">
+                                Klik pada peta untuk memindahkan titik toko
+                                secara langsung.
+                            </p>
+                        </div>
+
+                        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="space-y-2 sm:col-span-2">
+                                <Label htmlFor="store_address">
+                                    Alamat Lengkap Toko
+                                </Label>
+                                <Input
+                                    id="store_address"
+                                    value={shippingForm.data.store_address}
+                                    onChange={(e) =>
+                                        shippingForm.setData(
+                                            'store_address',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={shippingForm.errors.store_address}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="store_latitude">
+                                    Latitude Toko
+                                </Label>
+                                <Input
+                                    id="store_latitude"
+                                    type="number"
+                                    step="0.0000001"
+                                    value={shippingForm.data.store_latitude}
+                                    onChange={(e) =>
+                                        shippingForm.setData(
+                                            'store_latitude',
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={shippingForm.errors.store_latitude}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="store_longitude">
+                                    Longitude Toko
+                                </Label>
+                                <Input
+                                    id="store_longitude"
+                                    type="number"
+                                    step="0.0000001"
+                                    value={shippingForm.data.store_longitude}
+                                    onChange={(e) =>
+                                        shippingForm.setData(
+                                            'store_longitude',
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={
+                                        shippingForm.errors.store_longitude
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="shipping_base_fee">
+                                    Tarif Dasar (Rp)
+                                </Label>
+                                <Input
+                                    id="shipping_base_fee"
+                                    type="number"
+                                    min={0}
+                                    step={500}
+                                    value={shippingForm.data.shipping_base_fee}
+                                    onChange={(e) =>
+                                        shippingForm.setData(
+                                            'shipping_base_fee',
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={
+                                        shippingForm.errors.shipping_base_fee
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="shipping_base_distance_km">
+                                    Jarak Tarif Dasar (km)
+                                </Label>
+                                <Input
+                                    id="shipping_base_distance_km"
+                                    type="number"
+                                    min={0}
+                                    step="0.5"
+                                    value={
+                                        shippingForm.data
+                                            .shipping_base_distance_km
+                                    }
+                                    onChange={(e) =>
+                                        shippingForm.setData(
+                                            'shipping_base_distance_km',
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={
+                                        shippingForm.errors
+                                            .shipping_base_distance_km
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="shipping_rate_per_km">
+                                    Tarif Tambahan / km (Rp)
+                                </Label>
+                                <Input
+                                    id="shipping_rate_per_km"
+                                    type="number"
+                                    min={0}
+                                    step={500}
+                                    value={
+                                        shippingForm.data.shipping_rate_per_km
+                                    }
+                                    onChange={(e) =>
+                                        shippingForm.setData(
+                                            'shipping_rate_per_km',
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={
+                                        shippingForm.errors.shipping_rate_per_km
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="shipping_max_distance_km">
+                                    Batas Jarak Maks. (km, 0 = bebas)
+                                </Label>
+                                <Input
+                                    id="shipping_max_distance_km"
+                                    type="number"
+                                    min={0}
+                                    step={1}
+                                    value={
+                                        shippingForm.data
+                                            .shipping_max_distance_km
+                                    }
+                                    onChange={(e) =>
+                                        shippingForm.setData(
+                                            'shipping_max_distance_km',
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={
+                                        shippingForm.errors
+                                            .shipping_max_distance_km
+                                    }
+                                />
+                            </div>
+                        </div>
+
+                        <div className="mt-4 flex justify-end">
+                            <Button
+                                type="submit"
+                                disabled={shippingForm.processing}
+                            >
+                                {shippingForm.processing
+                                    ? 'Menyimpan...'
+                                    : 'Simpan Pengaturan Ongkir'}
+                            </Button>
+                        </div>
+                    </form>
+                )}
 
                 {showFeeSettings && (
                     <form

@@ -4,6 +4,19 @@ Dokumen ini mencatat riwayat perubahan signifikan pada konfigurasi, kode, dan do
 
 ---
 
+## [Shipping Fee Calculation (OSM + Leaflet + Nominatim + OSRM)] — 2026-11-24
+
+### Added & Changed
+
+- **Perhitungan Ongkos Kirim Otomatis (`ShippingService` + Leaflet + OpenStreetMap):**
+    - Menambahkan migrasi `2026_11_24_000001_add_shipping_columns_to_orders_table` (`delivery_latitude`, `delivery_longitude`, `delivery_distance_km`, `delivery_fee`) pada tabel `orders` dan default pengaturan lokasi toko (`Jl. Mayor Sastraatmaja No.2, Margadadi, Kec. Indramayu`) serta tarif dasar + per km di `CatalogSeeder`.
+    - Menambahkan `App\Services\ShippingService` untuk proxy pencarian alamat (Nominatim), reverse geocoding, dan perhitungan jarak rute + geometri polyline (OSRM) beserta caching.
+    - Memperbarui `OrderPricingService` (biaya persentase Midtrans dihitung dari `subtotal + delivery_fee`) dan `MidtransPaymentService` (menyertakan item `DELIVERY-FEE` di Snap `item_details`).
+    - Menambahkan `ShippingController` (`/orders/shipping/search`, `/orders/shipping/reverse`), integrasi peta interaktif `DeliveryMap` (`leaflet`) di `orders/create.tsx`, rincian ongkir di `orders/show.tsx` & `admin/orders/show.tsx`, serta form pengaturan lokasi toko & tarif ongkir di `admin/orders/index.tsx`.
+    - Menambahkan feature test `tests/Feature/OrderShippingCalculationTest.php`.
+
+---
+
 ## [Hardening, Performance, Libraries & Full-Bleed Hero] — 2026-11-23
 
 ### Added & Changed

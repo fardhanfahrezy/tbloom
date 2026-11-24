@@ -16,12 +16,14 @@ use App\Services\CapacityService;
 use App\Services\ImageUploadService;
 use App\Services\MidtransPaymentService;
 use App\Services\OrderPricingService;
+use App\Services\ShippingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,6 +34,7 @@ class OrderController extends Controller
         private OrderPricingService $pricingService,
         private MidtransPaymentService $midtransService,
         private ImageUploadService $imageUploadService,
+        private ShippingService $shippingService,
     ) {}
 
     public function index(Request $request): Response
@@ -122,6 +125,8 @@ class OrderController extends Controller
             'earliestDateLabel' => $earliestDate->format('d M Y'),
             'unavailableDates' => $this->capacityService->unavailableDatesInRange($earliestDate),
             'feeConfig' => $this->pricingService->feeConfig(),
+            'storeLocation' => $this->shippingService->storeLocation(),
+            'shippingConfig' => $this->shippingService->tariffConfig(),
             'customer' => [
                 'name' => $request->user()->name,
                 'phone' => $request->user()->phone,
@@ -138,13 +143,34 @@ class OrderController extends Controller
             'flavor_id' => ['nullable', 'integer'],
             'filling_id' => ['nullable', 'integer'],
             'fulfillment_method' => ['nullable', Rule::enum(FulfillmentMethod::class)],
+            'delivery_latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'delivery_longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'payment_method' => ['nullable', Rule::enum(PaymentMethod::class)],
         ]);
 
         /** @var Cake $cake */
         $cake = Cake::query()->findOrFail($validated['cake_id']);
+        $fulfillmentMethod = FulfillmentMethod::tryFrom((string) ($validated['fulfillment_method'] ?? FulfillmentMethod::Pickup->value))
+            ?? FulfillmentMethod::Pickup;
         $paymentMethod = PaymentMethod::tryFrom((string) ($validated['payment_method'] ?? PaymentMethod::Cash->value))
             ?? PaymentMethod::Cash;
+
+        $shipping = null;
+        $deliveryFee = 0;
+
+        if (
+            $fulfillmentMethod === FulfillmentMethod::Delivery
+            && isset($validated['delivery_latitude'], $validated['delivery_longitude'])
+        ) {
+            $shipping = $this->shippingService->calculateRoute(
+                (float) $validated['delivery_latitude'],
+                (float) $validated['delivery_longitude'],
+            );
+
+            if ($shipping['success'] && $shipping['within_range']) {
+                $deliveryFee = $shipping['delivery_fee'];
+            }
+        }
 
         $pricing = $this->pricingService->calculate(
             $cake,
@@ -152,6 +178,7 @@ class OrderController extends Controller
             isset($validated['flavor_id']) ? (int) $validated['flavor_id'] : null,
             isset($validated['filling_id']) ? (int) $validated['filling_id'] : null,
             $paymentMethod,
+            $deliveryFee,
         );
 
         $earliest = $this->capacityService->earliestValidDate($cake);
@@ -187,6 +214,7 @@ class OrderController extends Controller
 
         return response()->json([
             'pricing' => $pricing,
+            'shipping' => $shipping,
             'date' => $dateResult,
             'earliest_date' => $earliest->format('Y-m-d'),
         ]);
@@ -202,6 +230,26 @@ class OrderController extends Controller
         $paymentMethod = PaymentMethod::from($validated['payment_method']);
         $fulfillmentMethod = FulfillmentMethod::from($validated['fulfillment_method']);
 
+        $deliveryFee = 0;
+        $deliveryDistanceKm = null;
+        $deliveryLat = null;
+        $deliveryLng = null;
+
+        if ($fulfillmentMethod === FulfillmentMethod::Delivery) {
+            $deliveryLat = (float) $validated['delivery_latitude'];
+            $deliveryLng = (float) $validated['delivery_longitude'];
+            $shipping = $this->shippingService->calculateRoute($deliveryLat, $deliveryLng);
+
+            if (! $shipping['success'] || ! $shipping['within_range']) {
+                throw ValidationException::withMessages([
+                    'delivery_address' => $shipping['message'] ?? 'Gagal menghitung jarak dan ongkos kirim.',
+                ]);
+            }
+
+            $deliveryFee = $shipping['delivery_fee'];
+            $deliveryDistanceKm = $shipping['distance_km'];
+        }
+
         $uploadedImagePath = $request->hasFile('uploaded_image') && $cake->allow_image_upload
             ? $this->imageUploadService->storeAsWebp($request->file('uploaded_image'), 'orders')
             : null;
@@ -215,6 +263,10 @@ class OrderController extends Controller
             $paymentMethod,
             $fulfillmentMethod,
             $uploadedImagePath,
+            $deliveryFee,
+            $deliveryDistanceKm,
+            $deliveryLat,
+            $deliveryLng,
         ): array {
             $this->capacityService->reserve($requiredDate);
 
@@ -224,6 +276,7 @@ class OrderController extends Controller
                 isset($validated['flavor_id']) ? (int) $validated['flavor_id'] : null,
                 isset($validated['filling_id']) ? (int) $validated['filling_id'] : null,
                 $paymentMethod,
+                $deliveryFee,
             );
 
             $initialOrderStatus = $paymentMethod === PaymentMethod::Midtrans
@@ -252,6 +305,9 @@ class OrderController extends Controller
                 'delivery_address' => $fulfillmentMethod === FulfillmentMethod::Delivery
                     ? ($validated['delivery_address'] ?? null)
                     : null,
+                'delivery_latitude' => $deliveryLat,
+                'delivery_longitude' => $deliveryLng,
+                'delivery_distance_km' => $deliveryDistanceKm,
                 'delivery_date' => $requiredDate->toDateString(),
                 'delivery_time' => $validated['delivery_time'],
                 'payment_method' => $paymentMethod->value,
@@ -259,6 +315,7 @@ class OrderController extends Controller
                 'size_price_snapshot' => $pricing['size_price'],
                 'flavor_price_snapshot' => $pricing['flavor_price'],
                 'filling_price_snapshot' => $pricing['filling_price'],
+                'delivery_fee' => $pricing['delivery_fee'],
                 'payment_fee' => $pricing['payment_fee'],
                 'total_price' => $pricing['total_price'],
                 'payment_status' => $initialPaymentStatus->value,
@@ -323,6 +380,7 @@ class OrderController extends Controller
                 'fulfillment_method' => $order->fulfillment_method->value,
                 'fulfillment_label' => $order->fulfillment_method->label(),
                 'delivery_address' => $order->delivery_address,
+                'delivery_distance_km' => $order->delivery_distance_km,
                 'recipient_name' => $order->recipient_name,
                 'recipient_age' => $order->recipient_age,
                 'cake_message' => $order->cake_message,
@@ -338,6 +396,7 @@ class OrderController extends Controller
                 'size_price_snapshot' => $order->size_price_snapshot,
                 'flavor_price_snapshot' => $order->flavor_price_snapshot,
                 'filling_price_snapshot' => $order->filling_price_snapshot,
+                'delivery_fee' => $order->delivery_fee,
                 'payment_fee' => $order->payment_fee,
                 'total_price' => $order->total_price,
                 'cake' => [

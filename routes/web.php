@@ -12,6 +12,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\Owner\AdminAccountController;
 use App\Http\Controllers\Owner\CatalogController as OwnerCatalogController;
 use App\Http\Controllers\Owner\OwnerDashboardController;
+use App\Http\Controllers\ShippingController;
 use App\Http\Controllers\Webhooks\MidtransWebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,15 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('verify-whatsapp/phone', [WhatsAppVerificationController::class, 'updatePhone'])
         ->middleware('throttle:3,1')
         ->name('whatsapp.verification.phone');
+});
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/orders/shipping/search', [ShippingController::class, 'search'])
+        ->middleware('throttle:30,1')
+        ->name('orders.shipping.search');
+    Route::get('/orders/shipping/reverse', [ShippingController::class, 'reverse'])
+        ->middleware('throttle:30,1')
+        ->name('orders.shipping.reverse');
 });
 
 Route::middleware(['auth', 'verified', 'phone.verified'])->group(function () {
@@ -104,6 +114,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::patch('orders/payment-fee', [AdminOrderController::class, 'updatePaymentFee'])->name('orders.payment-fee');
+        Route::patch('orders/shipping-settings', [AdminOrderController::class, 'updateShippingSettings'])->name('orders.shipping-settings');
         Route::get('orders/{order:order_number}', [AdminOrderController::class, 'show'])->name('orders.show');
         Route::patch('orders/{order:order_number}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
         Route::post('orders/{order:order_number}/sync-payment', [AdminOrderController::class, 'syncPayment'])

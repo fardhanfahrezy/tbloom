@@ -11,6 +11,7 @@ use App\Models\StoreSetting;
 use App\Services\CapacityService;
 use App\Services\MidtransPaymentService;
 use App\Services\OrderPricingService;
+use App\Services\ShippingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class OrderController extends Controller
         private CapacityService $capacityService,
         private OrderPricingService $pricingService,
         private MidtransPaymentService $midtransService,
+        private ShippingService $shippingService,
     ) {}
 
     public function index(Request $request): Response
@@ -82,6 +84,8 @@ class OrderController extends Controller
             ],
             'statusOptions' => OrderStatus::options(),
             'feeConfig' => $this->pricingService->feeConfig(),
+            'storeLocation' => $this->shippingService->storeLocation(),
+            'shippingConfig' => $this->shippingService->tariffConfig(),
         ]);
     }
 
@@ -107,6 +111,9 @@ class OrderController extends Controller
                 'fulfillment_method' => $order->fulfillment_method->value,
                 'fulfillment_label' => $order->fulfillment_method->label(),
                 'delivery_address' => $order->delivery_address,
+                'delivery_latitude' => $order->delivery_latitude,
+                'delivery_longitude' => $order->delivery_longitude,
+                'delivery_distance_km' => $order->delivery_distance_km,
                 'recipient_name' => $order->recipient_name,
                 'recipient_age' => $order->recipient_age,
                 'cake_message' => $order->cake_message,
@@ -122,6 +129,7 @@ class OrderController extends Controller
                 'size_price_snapshot' => $order->size_price_snapshot,
                 'flavor_price_snapshot' => $order->flavor_price_snapshot,
                 'filling_price_snapshot' => $order->filling_price_snapshot,
+                'delivery_fee' => $order->delivery_fee,
                 'payment_fee' => $order->payment_fee,
                 'total_price' => $order->total_price,
                 'customer' => [
@@ -143,6 +151,7 @@ class OrderController extends Controller
                 ])->values(),
             ],
             'statusOptions' => OrderStatus::options($order->fulfillment_method->value),
+            'storeLocation' => $this->shippingService->storeLocation(),
         ]);
     }
 
@@ -228,5 +237,28 @@ class OrderController extends Controller
         StoreSetting::setValue('midtrans_fee_value', (string) $validated['midtrans_fee_value']);
 
         return back()->with('success', 'Pengaturan biaya layanan Midtrans berhasil disimpan.');
+    }
+
+    public function updateShippingSettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'store_address' => ['required', 'string', 'max:500'],
+            'store_latitude' => ['required', 'numeric', 'between:-90,90'],
+            'store_longitude' => ['required', 'numeric', 'between:-180,180'],
+            'shipping_base_fee' => ['required', 'integer', 'min:0', 'max:10000000'],
+            'shipping_base_distance_km' => ['required', 'numeric', 'min:0', 'max:100'],
+            'shipping_rate_per_km' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'shipping_max_distance_km' => ['required', 'numeric', 'min:0', 'max:500'],
+        ]);
+
+        StoreSetting::setValue('store_address', $validated['store_address']);
+        StoreSetting::setValue('store_latitude', (string) $validated['store_latitude']);
+        StoreSetting::setValue('store_longitude', (string) $validated['store_longitude']);
+        StoreSetting::setValue('shipping_base_fee', (string) $validated['shipping_base_fee']);
+        StoreSetting::setValue('shipping_base_distance_km', (string) $validated['shipping_base_distance_km']);
+        StoreSetting::setValue('shipping_rate_per_km', (string) $validated['shipping_rate_per_km']);
+        StoreSetting::setValue('shipping_max_distance_km', (string) $validated['shipping_max_distance_km']);
+
+        return back()->with('success', 'Pengaturan lokasi toko & tarif ongkos kirim berhasil disimpan.');
     }
 }

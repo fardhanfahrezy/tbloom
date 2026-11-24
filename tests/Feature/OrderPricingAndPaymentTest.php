@@ -65,8 +65,21 @@ test('backend calculates authoritative pricing with midtrans fee and creates sna
 
     StoreSetting::setValue('midtrans_fee_type', 'fixed');
     StoreSetting::setValue('midtrans_fee_value', '4500');
+    StoreSetting::setValue('shipping_base_fee', '10000');
+    StoreSetting::setValue('shipping_base_distance_km', '2');
+    StoreSetting::setValue('shipping_rate_per_km', '3000');
+    StoreSetting::setValue('shipping_max_distance_km', '0');
 
     Http::fake([
+        'https://router.project-osrm.org/route/*' => Http::response([
+            'routes' => [
+                [
+                    'distance' => 1500,
+                    'duration' => 300,
+                    'geometry' => ['coordinates' => []],
+                ],
+            ],
+        ], 200),
         'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
             'token' => 'snap-token-123',
             'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-123',
@@ -95,7 +108,9 @@ test('backend calculates authoritative pricing with midtrans fee and creates sna
         'recipient_age' => 27,
         'cake_message' => 'HBD Raka!',
         'fulfillment_method' => 'delivery',
-        'delivery_address' => 'Jl. Melati No. 12, Jakarta',
+        'delivery_address' => 'Jl. Melati No. 12, Indramayu',
+        'delivery_latitude' => -6.3300000,
+        'delivery_longitude' => 108.3250000,
         'delivery_time' => $slot->label,
         'payment_method' => 'midtrans',
         // Manipulated price fields must be ignored by backend:
@@ -109,8 +124,9 @@ test('backend calculates authoritative pricing with midtrans fee and creates sna
         ->and($order->size_price_snapshot)->toBe(50000)
         ->and($order->flavor_price_snapshot)->toBe(15000)
         ->and($order->filling_price_snapshot)->toBe(10000)
+        ->and($order->delivery_fee)->toBe(10000)
         ->and($order->payment_fee)->toBe(4500)
-        ->and($order->total_price)->toBe(279500)
+        ->and($order->total_price)->toBe(289500)
         ->and($order->order_status)->toBe(OrderStatus::AwaitingPayment)
         ->and($order->payment->snap_token)->toBe('snap-token-123');
 });

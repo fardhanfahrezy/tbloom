@@ -44,6 +44,7 @@ type Props = {
         fulfillment_method: string;
         fulfillment_label: string;
         delivery_address: string | null;
+        delivery_distance_km: number | null;
         recipient_name: string;
         recipient_age: number | null;
         cake_message: string;
@@ -59,6 +60,7 @@ type Props = {
         size_price_snapshot: number;
         flavor_price_snapshot: number;
         filling_price_snapshot: number;
+        delivery_fee: number;
         payment_fee: number;
         total_price: number;
         cake: {
@@ -374,6 +376,19 @@ export default function OrderShow({ order, midtrans }: Props) {
                                             {formatRupiah(
                                                 order.filling_price_snapshot,
                                             )}
+                                        </span>
+                                    </div>
+                                )}
+                                {order.delivery_fee > 0 && (
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Ongkos Kirim
+                                            {order.delivery_distance_km !== null
+                                                ? ` (${order.delivery_distance_km} km)`
+                                                : ''}
+                                        </span>
+                                        <span className="tabular-nums">
+                                            {formatRupiah(order.delivery_fee)}
                                         </span>
                                     </div>
                                 )}
