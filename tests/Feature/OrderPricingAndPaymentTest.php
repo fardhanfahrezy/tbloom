@@ -3,6 +3,7 @@
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Cake;
+use App\Models\Category;
 use App\Models\DailyCapacity;
 use App\Models\Filling;
 use App\Models\Flavor;
@@ -395,4 +396,43 @@ test('custom inertia error page renders for 404 and 403 responses', function () 
         ->assertInertia(fn (Assert $page) => $page
             ->component('errors/error')
             ->where('status', 403));
+});
+
+test('cupcake box order works without cake_message and consumes 1 unit of daily capacity', function () {
+    $customer = User::factory()->create();
+    $category = Category::factory()->create(['name' => 'Cupcake Box', 'slug' => 'cupcake-box', 'is_active' => true]);
+    $cake = Cake::factory()->create([
+        'category_id' => $category->id,
+        'name' => 'Classic Cupcake Box',
+        'base_price' => 115000,
+        'minimum_order_days' => 1,
+        'is_active' => true,
+    ]);
+    $size = Size::factory()->create(['name' => 'Box of 12', 'is_active' => true]);
+    $cake->sizes()->attach($size->id, ['additional_price' => 95000]);
+
+    $slot = PickupDeliveryTimeSlot::factory()->create(['label' => '10:00 - 12:00']);
+    $requiredDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'size_id' => $size->id,
+        'required_date' => $requiredDate,
+        'recipient_name' => 'Alya',
+        'cake_message' => null,
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'cash',
+    ])->assertRedirect();
+
+    $order = Order::query()->latest('id')->firstOrFail();
+
+    expect($order->cake_message)->toBeNull()
+        ->and($order->total_price)->toBe(210000);
+
+    $capacity = DailyCapacity::query()
+        ->whereDate('production_date', $requiredDate)
+        ->firstOrFail();
+
+    expect($capacity->used_capacity)->toBe(1);
 });

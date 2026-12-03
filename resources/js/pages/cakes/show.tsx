@@ -174,7 +174,7 @@ export default function CakeShow({
                                 {cake.sizes.length > 0 && (
                                     <div className="space-y-2">
                                         <h2 className="text-sm font-semibold">
-                                            Pilih Ukuran
+                                            Pilih Ukuran / Paket
                                         </h2>
                                         <div className="flex flex-wrap gap-2">
                                             {cake.sizes.map((size) => (
@@ -351,6 +351,11 @@ export default function CakeShow({
                                         Konsultasi / Pesan Custom via WhatsApp
                                     </a>
                                 </Button>
+                                <p className="type-meta text-center text-muted-foreground">
+                                    Ingin campur rasa dalam 1 box (mix-flavor)
+                                    atau desain khusus di luar katalog? Klik
+                                    tombol WhatsApp di atas.
+                                </p>
                                 {!auth.user && (
                                     <p className="type-meta text-center text-muted-foreground">
                                         Anda akan diminta masuk atau mendaftar

@@ -17,6 +17,7 @@ use App\Services\ImageUploadService;
 use App\Services\MidtransPaymentService;
 use App\Services\OrderPricingService;
 use App\Services\ShippingService;
+use App\Support\WhatsAppUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -127,6 +128,7 @@ class OrderController extends Controller
             'feeConfig' => $this->pricingService->feeConfig(),
             'storeLocation' => $this->shippingService->storeLocation(),
             'shippingConfig' => $this->shippingService->tariffConfig(),
+            'whatsappUrl' => WhatsAppUrl::customCakeUrl(),
             'customer' => [
                 'name' => $request->user()->name,
                 'phone' => $request->user()->phone,
@@ -298,7 +300,7 @@ class OrderController extends Controller
                 'required_date' => $requiredDate->toDateString(),
                 'recipient_name' => $validated['recipient_name'],
                 'recipient_age' => isset($validated['recipient_age']) ? (int) $validated['recipient_age'] : null,
-                'cake_message' => $validated['cake_message'],
+                'cake_message' => $validated['cake_message'] ?: null,
                 'special_notes' => $validated['special_notes'] ?? null,
                 'uploaded_image' => $uploadedImagePath,
                 'fulfillment_method' => $fulfillmentMethod->value,

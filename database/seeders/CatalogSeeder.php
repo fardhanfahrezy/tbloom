@@ -75,6 +75,7 @@ class CatalogSeeder extends Seeder
             ['name' => 'Vintage Cake', 'slug' => 'vintage-cake'],
             ['name' => 'Floral & Botanical', 'slug' => 'floral-botanical'],
             ['name' => 'Signature Celebration', 'slug' => 'signature-celebration'],
+            ['name' => 'Cupcake Box', 'slug' => 'cupcake-box'],
         ];
 
         $categoryModels = [];
@@ -92,8 +93,13 @@ class CatalogSeeder extends Seeder
             'Large 24cm' => 185000,
         ];
 
+        $cupcakeSizes = [
+            'Box of 6' => 0,
+            'Box of 12' => 95000,
+        ];
+
         $sizeModels = [];
-        foreach ($sizes as $name => $price) {
+        foreach (array_merge($sizes, $cupcakeSizes) as $name => $price) {
             $sizeModels[$name] = Size::query()->firstOrCreate(
                 ['name' => $name],
                 ['is_active' => true],
@@ -171,6 +177,17 @@ class CatalogSeeder extends Seeder
                 'production_days' => 2,
                 'minimum_order_days' => 3,
             ],
+            [
+                'category' => 'cupcake-box',
+                'name' => 'Classic Cupcake Box',
+                'slug' => 'classic-cupcake-box',
+                'description' => 'Paket cupcake lembut dengan frosting buttercream pilihan (Box of 6 atau Box of 12) dalam satu kombinasi rasa dan isian.',
+                'base_price' => 115000,
+                'allow_image_upload' => true,
+                'production_days' => 1,
+                'minimum_order_days' => 2,
+                'size_options' => $cupcakeSizes,
+            ],
         ];
 
         foreach ($cakes as $cakeData) {
@@ -188,8 +205,10 @@ class CatalogSeeder extends Seeder
                 ],
             );
 
+            $cakeSizeOptions = $cakeData['size_options'] ?? $sizes;
+
             $cake->sizes()->syncWithoutDetaching(
-                collect($sizes)->mapWithKeys(fn (int $price, string $name): array => [
+                collect($cakeSizeOptions)->mapWithKeys(fn (int $price, string $name): array => [
                     $sizeModels[$name]->id => ['additional_price' => $price],
                 ])->all(),
             );

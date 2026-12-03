@@ -90,6 +90,7 @@ type Props = {
         rate_per_km: number;
         max_distance_km: number;
     };
+    whatsappUrl: string;
     customer: {
         name: string;
         phone: string | null;
@@ -173,6 +174,7 @@ export default function OrderCreate({
     feeConfig,
     storeLocation,
     shippingConfig,
+    whatsappUrl,
     customer,
 }: Props) {
     const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -519,12 +521,6 @@ export default function OrderCreate({
                 Number(form.data.recipient_age) > 150)
         ) {
             setStepError('Umur penerima harus antara 1 sampai 150 tahun.');
-
-            return;
-        }
-
-        if (!form.data.cake_message.trim()) {
-            setStepError('Tulisan di atas kue wajib diisi.');
 
             return;
         }
@@ -1054,7 +1050,7 @@ export default function OrderCreate({
                                                 {cake.sizes.length > 0 && (
                                                     <div className="space-y-2">
                                                         <Label>
-                                                            Ukuran Kue
+                                                            Ukuran / Paket
                                                         </Label>
                                                         <div className="flex flex-wrap gap-2">
                                                             {cake.sizes.map(
@@ -1275,7 +1271,8 @@ export default function OrderCreate({
 
                                         <div className="space-y-2">
                                             <Label htmlFor="cake_message">
-                                                Tulisan di Atas Kue
+                                                Tulisan di Kue / Kartu Ucapan
+                                                (Opsional)
                                             </Label>
                                             <Input
                                                 id="cake_message"
@@ -1286,7 +1283,7 @@ export default function OrderCreate({
                                                         e.target.value,
                                                     )
                                                 }
-                                                placeholder="Contoh: Happy 23rd Birthday Nadira!"
+                                                placeholder="Contoh: Happy 23rd Birthday Nadira! (kosongkan jika tidak perlu)"
                                             />
                                             <InputError
                                                 message={
@@ -1294,6 +1291,20 @@ export default function OrderCreate({
                                                 }
                                             />
                                         </div>
+
+                                        <p className="type-meta rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-muted-foreground">
+                                            Butuh paket campur rasa (mix-flavor)
+                                            atau desain khusus di luar katalog?{' '}
+                                            <a
+                                                href={whatsappUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="font-medium text-primary underline underline-offset-4"
+                                            >
+                                                Pesan Custom Order via WhatsApp
+                                            </a>
+                                            .
+                                        </p>
 
                                         {cake.allow_image_upload && (
                                             <div className="space-y-2">
@@ -1941,9 +1952,18 @@ export default function OrderCreate({
                                                         Tulisan di Kue
                                                     </dt>
                                                     <dd className="font-medium">
-                                                        &ldquo;
-                                                        {form.data.cake_message}
-                                                        &rdquo;
+                                                        {form.data.cake_message.trim() ? (
+                                                            <>
+                                                                &ldquo;
+                                                                {
+                                                                    form.data
+                                                                        .cake_message
+                                                                }
+                                                                &rdquo;
+                                                            </>
+                                                        ) : (
+                                                            '-'
+                                                        )}
                                                     </dd>
                                                 </div>
                                                 <div className="space-y-0.5">

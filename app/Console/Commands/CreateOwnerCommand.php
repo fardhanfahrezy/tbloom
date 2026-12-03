@@ -22,7 +22,7 @@ class CreateOwnerCommand extends Command
     protected $signature = 'app:create-owner
         {--name= : Nama lengkap Owner}
         {--email= : Alamat email Owner}
-        {--phone= : Nomor WhatsApp Owner (08... atau 628...)}
+        {--phone= : Nomor WhatsApp Owner}
         {--password= : Password akun Owner}';
 
     /**

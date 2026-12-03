@@ -47,7 +47,7 @@ type Props = {
         delivery_distance_km: number | null;
         recipient_name: string;
         recipient_age: number | null;
-        cake_message: string;
+        cake_message: string | null;
         special_notes: string | null;
         uploaded_image_url: string | null;
         payment_method: string;
@@ -264,7 +264,9 @@ export default function OrderShow({ order, midtrans }: Props) {
                                             Tulisan di Kue
                                         </dt>
                                         <dd className="font-medium">
-                                            &ldquo;{order.cake_message}&rdquo;
+                                            {order.cake_message
+                                                ? `“${order.cake_message}”`
+                                                : '-'}
                                         </dd>
                                     </div>
                                     {order.special_notes && (
