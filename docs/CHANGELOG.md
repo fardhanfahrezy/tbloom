@@ -4,6 +4,33 @@ Dokumen ini mencatat riwayat perubahan signifikan pada konfigurasi, kode, dan do
 
 ---
 
+## [Deployment Prep: Railway + Supabase] — 2026-12-08
+
+### Added & Changed
+
+- **Konfigurasi Proxy, HTTPS, & Supabase Storage (`S3`):**
+    - Menambahkan `trustProxies(at: '*')` di `bootstrap/app.php` dan `URL::forceScheme('https')` untuk production di `AppServiceProvider.php`.
+    - Menginstal `league/flysystem-aws-s3-v3` dan memperbarui `config/filesystems.php` (`disk('public')`) agar mendukung switching antara `local` (dev/test) dan `s3` (Supabase Storage) melalui `PUBLIC_FILESYSTEM_DRIVER`.
+- **Container & Konfigurasi Railway:**
+    - Menambahkan multi-stage `Dockerfile` (FrankenPHP PHP 8.4 + Node 22), `docker/start.sh`, `.dockerignore`, dan `railway.json` (`preDeployCommand: php artisan migrate --force`, healthcheck `/up`).
+    - Melengkapi `.env.example` dan `docs/DEPLOYMENT.md` dengan panduan konfigurasi **Railway + Supabase** (Session Pooler + S3 Storage).
+
+---
+
+## [Cupcake Box, Optional Cake Message & Domain Glossary] — 2026-12-04
+
+### Added & Changed
+
+- **Domain Model & Cupcake Box (`GLOSSARY.md`, `CatalogSeeder.php`):**
+    - Menambahkan `GLOSSARY.md` (`Catalog Product`, `Cupcake Box`, `Custom Order`, `Daily Capacity`).
+    - Menambahkan kategori **Cupcake Box**, opsi `Box of 6` & `Box of 12` pada `sizes`, dan produk **Classic Cupcake Box** di `CatalogSeeder` serta memperbarui label UI menjadi `Ukuran / Paket`.
+    - Menambahkan catatan & tautan CTA **Custom Order** WhatsApp untuk permintaan _mix-flavor_ atau desain khusus di `cakes/show.tsx` dan `orders/create.tsx`.
+- **Kolom `cake_message` Opsional (`orders.cake_message`):**
+    - Menambahkan migrasi `2026_12_04_000001_make_cake_message_nullable_on_orders_table` (dengan backfill `NULL` pada `down()`).
+    - Mengubah validasi `cake_message` menjadi `nullable` di `StoreOrderRequest`, aman terhadap key yang tidak dikirim di `OrderController::store()`, serta memperbarui tampilan form dan detail pesanan.
+
+---
+
 ## [Shipping Fee Calculation (OSM + Leaflet + Nominatim + OSRM)] — 2026-11-24
 
 ### Added & Changed

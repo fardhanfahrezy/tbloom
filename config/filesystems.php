@@ -38,14 +38,27 @@ return [
             'report' => false,
         ],
 
-        'public' => [
-            'driver' => 'local',
-            'root' => storage_path('app/public'),
-            'url' => '/storage',
-            'visibility' => 'public',
-            'throw' => false,
-            'report' => false,
-        ],
+        'public' => env('PUBLIC_FILESYSTEM_DRIVER', 'local') === 's3'
+            ? [
+                'driver' => 's3',
+                'key' => env('SUPABASE_STORAGE_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+                'secret' => env('SUPABASE_STORAGE_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
+                'region' => env('SUPABASE_STORAGE_REGION', env('AWS_DEFAULT_REGION', 'ap-southeast-1')),
+                'bucket' => env('SUPABASE_STORAGE_BUCKET', env('AWS_BUCKET')),
+                'url' => env('SUPABASE_STORAGE_PUBLIC_URL', env('AWS_URL')),
+                'endpoint' => env('SUPABASE_STORAGE_ENDPOINT', env('AWS_ENDPOINT')),
+                'use_path_style_endpoint' => true,
+                'throw' => false,
+                'report' => false,
+            ]
+            : [
+                'driver' => 'local',
+                'root' => storage_path('app/public'),
+                'url' => '/storage',
+                'visibility' => 'public',
+                'throw' => false,
+                'report' => false,
+            ],
 
         's3' => [
             'driver' => 's3',

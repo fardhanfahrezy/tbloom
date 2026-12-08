@@ -799,7 +799,7 @@ export default function OrderCreate({
                                     {pricing.size_price > 0 && (
                                         <div className="flex justify-between">
                                             <span className="text-muted-foreground">
-                                                Tambahan Ukuran
+                                                Tambahan Ukuran / Paket
                                             </span>
                                             <span className="font-medium tabular-nums">
                                                 {formatRupiah(
@@ -1291,20 +1291,6 @@ export default function OrderCreate({
                                                 }
                                             />
                                         </div>
-
-                                        <p className="type-meta rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-muted-foreground">
-                                            Butuh paket campur rasa (mix-flavor)
-                                            atau desain khusus di luar katalog?{' '}
-                                            <a
-                                                href={whatsappUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="font-medium text-primary underline underline-offset-4"
-                                            >
-                                                Pesan Custom Order via WhatsApp
-                                            </a>
-                                            .
-                                        </p>
 
                                         {cake.allow_image_upload && (
                                             <div className="space-y-2">
@@ -2055,7 +2041,7 @@ export default function OrderCreate({
                                 {selectedSize && (
                                     <div className="flex justify-between">
                                         <span className="text-muted-foreground">
-                                            Ukuran ({selectedSize.name})
+                                            Ukuran / Paket ({selectedSize.name})
                                         </span>
                                         <span className="font-medium tabular-nums">
                                             {formatRupiah(pricing.size_price)}

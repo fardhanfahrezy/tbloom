@@ -152,14 +152,12 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
                                 id="hero-heading"
                                 className="type-display text-[var(--soft-blush)]"
                             >
-                                More than just dessert, it’s an experience{' '}
-                                <span aria-hidden="true">✨</span>
+                                More than just dessert, it’s an experience
                             </h1>
 
                             <p className="mt-4 text-lg leading-snug font-medium text-[var(--khaki-beige)] italic sm:text-xl">
                                 Serving sweetness, creating memories — perfect
-                                for every special occasion{' '}
-                                <span aria-hidden="true">🤍</span>
+                                for every special occasion
                             </p>
 
                             <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">

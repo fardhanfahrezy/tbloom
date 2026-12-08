@@ -163,12 +163,15 @@ erDiagram
         date order_date
         date required_date "indexed"
         varchar recipient_name
-        smallint recipient_age
-        varchar cake_message
+        smallint recipient_age "nullable"
+        varchar cake_message "nullable"
         text special_notes "nullable"
         varchar uploaded_image "nullable"
         varchar fulfillment_method "pickup | delivery (20)"
         text delivery_address "nullable"
+        decimal delivery_latitude "10,7 nullable"
+        decimal delivery_longitude "10,7 nullable"
+        decimal delivery_distance_km "6,2 nullable"
         date delivery_date
         varchar delivery_time "80"
         varchar payment_method "cash | midtrans (20)"
@@ -176,6 +179,7 @@ erDiagram
         bigint size_price_snapshot "default: 0"
         bigint flavor_price_snapshot "default: 0"
         bigint filling_price_snapshot "default: 0"
+        bigint delivery_fee "default: 0"
         bigint payment_fee "default: 0"
         bigint total_price
         varchar payment_status "default: unpaid (30)"

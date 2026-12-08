@@ -111,3 +111,44 @@ Setiap `push` ke `main` dan `pull_request` otomatis menjalankan:
 1. Service container **PostgreSQL 18** (`postgres:18`, DB `tbloom` & `tbloom_test`).
 2. Setup **PHP 8.5** (`pdo_pgsql, pgsql`) dan **Node.js 22**.
 3. `composer setup` dan `composer ci:check` (`npm run check`, `npm run types:check`, `pint --parallel --test`, `phpstan analyse`, dan `php artisan test`).
+
+---
+
+## 6. Panduan Deploy ke Railway + Supabase (`Dockerfile` + S3 Storage)
+
+Repository telah dilengkapi [`Dockerfile`](../Dockerfile), [`docker/start.sh`](../docker/start.sh), [`.dockerignore`](../.dockerignore), dan [`railway.json`](../railway.json) untuk deployment berbasis **FrankenPHP (PHP 8.4) + Node 22**.
+
+### 6.1 Konfigurasi Supabase
+
+1. **Database (PostgreSQL):**
+    - Buka **Project Settings → Database → Connection String** di Supabase dan pilih **Session Pooler** (port `5432`, mendukung IPv4 dari Railway serta `lockForUpdate()`).
+    - Gunakan nilai tersebut pada Railway Variables (`DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE=postgres`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE=require`).
+2. **Storage (S3 Protocol):**
+    - Buat bucket publik di **Supabase Storage** (mis. `tbloom-public`).
+    - Buka **Project Settings → Storage → S3 Access Keys** untuk mendapatkan Access Key ID & Secret Access Key.
+    - Isi Railway Variables:
+        - `PUBLIC_FILESYSTEM_DRIVER=s3`
+        - `SUPABASE_STORAGE_ACCESS_KEY_ID=<access-key>`
+        - `SUPABASE_STORAGE_SECRET_ACCESS_KEY=<secret-key>`
+        - `SUPABASE_STORAGE_REGION=<region-project-supabase>`
+        - `SUPABASE_STORAGE_BUCKET=tbloom-public`
+        - `SUPABASE_STORAGE_ENDPOINT=https://<project-ref>.storage.supabase.co/storage/v1/s3`
+        - `SUPABASE_STORAGE_PUBLIC_URL=https://<project-ref>.supabase.co/storage/v1/object/public/tbloom-public`
+
+### 6.2 Variabel Environment Wajib di Railway
+
+- `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY=<hasil php artisan key:generate --show>`
+- `APP_URL=https://<domain-railway-anda>`
+- `APP_TIMEZONE=Asia/Jakarta`
+- `SESSION_SECURE_COOKIE=true`
+- `FONNTE_TOKEN`, `WHATSAPP_ADMIN_NUMBER`, `MIDTRANS_*`, `OSM_USER_AGENT`
+
+### 6.3 Langkah Setelah Deploy Pertama
+
+1. `railway.json` otomatis menjalankan `php artisan migrate --force` pada `preDeployCommand` dan healthcheck ke `/up`.
+2. Jika database masih kosong, jalankan seeder & buat akun Owner pertama via Railway CLI:
+    ```bash
+    railway run php artisan db:seed --class=CatalogSeeder --force
+    railway run php artisan app:create-owner
+    ```
+3. Daftarkan Notification URL Midtrans ke `https://<domain-railway-anda>/webhooks/midtrans`.

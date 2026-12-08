@@ -300,7 +300,7 @@ class OrderController extends Controller
                 'required_date' => $requiredDate->toDateString(),
                 'recipient_name' => $validated['recipient_name'],
                 'recipient_age' => isset($validated['recipient_age']) ? (int) $validated['recipient_age'] : null,
-                'cake_message' => $validated['cake_message'] ?: null,
+                'cake_message' => filled($validated['cake_message'] ?? null) ? $validated['cake_message'] : null,
                 'special_notes' => $validated['special_notes'] ?? null,
                 'uploaded_image' => $uploadedImagePath,
                 'fulfillment_method' => $fulfillmentMethod->value,

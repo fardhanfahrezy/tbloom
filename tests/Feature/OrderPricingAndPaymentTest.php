@@ -419,7 +419,6 @@ test('cupcake box order works without cake_message and consumes 1 unit of daily 
         'size_id' => $size->id,
         'required_date' => $requiredDate,
         'recipient_name' => 'Alya',
-        'cake_message' => null,
         'fulfillment_method' => 'pickup',
         'delivery_time' => $slot->label,
         'payment_method' => 'cash',
