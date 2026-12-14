@@ -29,14 +29,21 @@ class DailyVisitStat extends Model
     public static function recordVisit(): void
     {
         $today = now('Asia/Jakarta')->toDateString();
+        $sessionKey = "visit_recorded:{$today}";
 
-        DB::transaction(function () use ($today): void {
-            $stat = static::query()->firstOrCreate(
-                ['visit_date' => $today],
-                ['visits_count' => 0],
-            );
+        if (session()->isStarted() && session()->has($sessionKey)) {
+            return;
+        }
 
-            $stat->increment('visits_count');
-        });
+        $now = now();
+
+        DB::statement(
+            'INSERT INTO daily_visit_stats (visit_date, visits_count, created_at, updated_at) VALUES (?, 1, ?, ?) ON CONFLICT (visit_date) DO UPDATE SET visits_count = daily_visit_stats.visits_count + 1, updated_at = EXCLUDED.updated_at',
+            [$today, $now, $now],
+        );
+
+        if (session()->isStarted()) {
+            session()->put($sessionKey, true);
+        }
     }
 }

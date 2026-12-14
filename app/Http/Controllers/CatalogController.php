@@ -31,7 +31,6 @@ class CatalogController extends Controller
 
         return Inertia::render('welcome', [
             'featuredCakes' => $featuredCakes,
-            'whatsappUrl' => WhatsAppUrl::customCakeUrl(),
         ]);
     }
 
@@ -79,7 +78,6 @@ class CatalogController extends Controller
                 'category' => $selectedCategory,
                 'search' => $search,
             ],
-            'whatsappUrl' => WhatsAppUrl::customCakeUrl(),
         ]);
     }
 

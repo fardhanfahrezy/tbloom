@@ -4,6 +4,7 @@ use App\Models\Cake;
 use App\Models\Category;
 use App\Models\DailyVisitStat;
 use App\Models\Size;
+use App\Models\StoreSetting;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -133,4 +134,17 @@ test('admin and owner are redirected from public catalog to their sidebar catalo
             ->component('owner/catalog/show')
             ->where('cake.id', $cake->id)
         );
+});
+
+test('daily visit stat is deduplicated per session and store setting cache invalidates on update', function () {
+    $this->get(route('home'))->assertOk();
+    $this->get(route('catalog.index'))->assertOk();
+
+    expect(DailyVisitStat::query()->sum('visits_count'))->toBe(1);
+
+    StoreSetting::setValue('default_daily_capacity', '7');
+    expect(StoreSetting::getValue('default_daily_capacity'))->toBe('7');
+
+    StoreSetting::setValue('default_daily_capacity', '9');
+    expect(StoreSetting::getValue('default_daily_capacity'))->toBe('9');
 });

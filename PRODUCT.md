@@ -41,9 +41,9 @@ Bukan aplikasi _visual cake builder_ bebas dari nol. Seluruh desain dasar kue di
 ## Brand Commitments
 
 - **Nama Brand:** TBloom Cake (`tbloom`)
-- **Logo Brand:** Wordmark `tbloom CAKE` (`public/favicon.PNG`, warna `#26170f` untuk Light Mode di atas latar `#c3b59c` dan di-invert putih untuk Dark Mode).
-- **Tipografi Mengikat:** Hanya menggunakan font **Poppins** (`resources/fonts/Poppins/*`, weights 100–900 normal & italic), tanpa font lain.
-- **Palet Warna Mengikat (`resources/css/palette.scss`):** Coffee Bean (`#251306`), Espresso (`#512323`), Dark Coffee (`#442818`), Stone Brown (`#726251`), Khaki Beige (`#c3b59c`), dan Soft Blush (`#f7e3df`).
+- **Logo Brand:** Wordmark `tbloom CAKE` (`public/favicon.PNG`, tampil mandiri tanpa teks tambahan dan di-invert putih untuk Dark Mode).
+- **Tipografi Mengikat:** **Cormorant Garamond** (`weights 500–700`, normal & italic) khusus untuk Display dan Heading halaman/seksi (`.type-display`, `.type-page-title`, `.type-section-title`), serta **Poppins** (`resources/fonts/Poppins/*`, weights 100–900 normal & italic) untuk seluruh body, label, input, tombol, kartu, dan angka harga.
+- **Palet Warna Mengikat (Soft Pastel Patisserie):** Cream Ivory (`#fbf6f0`), Milk Porcelain (`#fffdfb`), Dusty Rosewood (`#8c4a55`), Blush Petal (`#f5e2e4`), Sage Mist (`#e4ede6`), dan Cocoa Espresso (`#332022`).
 
 ## Evidence on Hand
 

@@ -1,19 +1,20 @@
 import { createInertiaApp } from '@inertiajs/react';
-import * as Sentry from '@sentry/react';
 import { MotionConfig } from 'motion/react';
-import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { initializeTheme } from '@/hooks/use-appearance';
 
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
 
 if (typeof sentryDsn === 'string' && sentryDsn.trim() !== '') {
-    Sentry.init({
-        dsn: sentryDsn,
-        environment: import.meta.env.MODE,
+    void import('@sentry/react').then((Sentry) => {
+        Sentry.init({
+            dsn: sentryDsn,
+            environment: import.meta.env.MODE,
+        });
     });
 }
 
@@ -55,3 +56,9 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+if (import.meta.hot) {
+    import.meta.hot.dispose(() => {
+        window.location.reload();
+    });
+}

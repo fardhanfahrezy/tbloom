@@ -4,6 +4,24 @@ Dokumen ini mencatat riwayat perubahan signifikan pada konfigurasi, kode, dan do
 
 ---
 
+## [WhatsApp Notification via Fonnte (Queue + Events + Outbox + Logs)] — 2026-12-14
+
+### Added & Changed
+
+- **Database & Models (`2026_12_14_000001_create_whatsapp_notification_tables`):**
+    - Menambahkan tabel `notification_settings` (token & webhook secret terenkripsi), `notification_outbox` (idempotency & tracking percobaan), dan `notification_logs`.
+    - Menambahkan enum `NotificationEventType` dan `NotificationOutboxStatus`, serta model `NotificationSetting`, `NotificationOutbox`, `NotificationLog`.
+- **Events, Listeners, Services, & Queue Job:**
+    - Menambahkan 6 event bisnis (`OrderCreated`, `PaymentSucceeded`, `PaymentFailed`, `OrderStatusChanged`, `OrderCancelled` → dipetakan ke `OrderStatus::Rejected`, `OrderCompleted`) dan subscriber `OrderWhatsAppNotificationSubscriber` yang dipicu setelah `DB::transaction()` commit.
+    - Menambahkan `FonnteService`, `WhatsAppNotificationService` (dengan fallback `store_settings.whatsapp_admin_number` tanpa mengubah CTA publik), dan `SendWhatsAppNotificationJob` (`tries=3`, `backoff=[10,60,180]`, `timeout=20`).
+- **Webhook & Halaman Admin:**
+    - Menambahkan `POST /api/webhooks/fonnte/status` (`routes/api.php`, `FonnteWebhookController`) dengan verifikasi secret key dan idempotency berbasis `provider_message_id`.
+    - Menambahkan halaman Admin `/admin/notifications` (`Admin\NotificationController`, `resources/js/pages/admin/notifications/index.tsx`) untuk pengaturan nomor admin, token Fonnte, toggle integrasi/event, pesan pengujian, filter/cari log, dan kirim ulang notifikasi gagal.
+- **Menjalankan Queue Worker:**
+    - Jalankan `php artisan queue:work --tries=3 --timeout=30` agar antrean notifikasi WhatsApp diproses di latar belakang.
+
+---
+
 ## [Deployment Prep: Railway + Supabase] — 2026-12-08
 
 ### Added & Changed

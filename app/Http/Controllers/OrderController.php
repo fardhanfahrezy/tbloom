@@ -6,6 +6,7 @@ use App\Enums\FulfillmentMethod;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Events\OrderCreated;
 use App\Http\Requests\StoreOrderRequest;
 use App\Models\Cake;
 use App\Models\Order;
@@ -17,7 +18,6 @@ use App\Services\ImageUploadService;
 use App\Services\MidtransPaymentService;
 use App\Services\OrderPricingService;
 use App\Services\ShippingService;
-use App\Support\WhatsAppUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -128,7 +128,6 @@ class OrderController extends Controller
             'feeConfig' => $this->pricingService->feeConfig(),
             'storeLocation' => $this->shippingService->storeLocation(),
             'shippingConfig' => $this->shippingService->tariffConfig(),
-            'whatsappUrl' => WhatsAppUrl::customCakeUrl(),
             'customer' => [
                 'name' => $request->user()->name,
                 'phone' => $request->user()->phone,
@@ -348,6 +347,12 @@ class OrderController extends Controller
 
         if ($paymentMethod === PaymentMethod::Midtrans) {
             $this->midtransService->createSnapTransaction($created['order'], $created['payment']);
+        }
+
+        try {
+            OrderCreated::dispatch($created['order']);
+        } catch (\Throwable $exception) {
+            report($exception);
         }
 
         return to_route('orders.show', $created['order'])

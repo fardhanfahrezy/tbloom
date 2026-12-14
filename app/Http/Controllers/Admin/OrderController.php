@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Events\OrderCancelled;
+use App\Events\OrderCompleted;
+use App\Events\OrderStatusChanged;
+use App\Events\PaymentSucceeded;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
@@ -167,10 +171,10 @@ class OrderController extends Controller
 
         $newStatus = OrderStatus::from($validated['order_status']);
         $markPaid = (bool) ($validated['mark_paid'] ?? false);
+        $previousStatus = $order->order_status;
+        $previousPaymentStatus = $order->payment_status;
 
-        DB::transaction(function () use ($request, $order, $newStatus, $markPaid, $validated): void {
-            $previousStatus = $order->order_status;
-
+        DB::transaction(function () use ($request, $order, $newStatus, $markPaid, $validated, $previousStatus): void {
             $order->order_status = $newStatus;
 
             if ($markPaid) {
@@ -197,6 +201,26 @@ class OrderController extends Controller
         if ($newStatus === OrderStatus::Rejected) {
             $this->capacityService->releaseForOrder($order);
         }
+
+        DB::afterCommit(function () use ($order, $previousStatus, $newStatus, $previousPaymentStatus, $markPaid, $validated): void {
+            try {
+                if ($markPaid && $previousPaymentStatus !== PaymentStatus::Paid) {
+                    PaymentSucceeded::dispatch($order);
+                }
+
+                if ($previousStatus !== $newStatus) {
+                    if ($newStatus === OrderStatus::Completed) {
+                        OrderCompleted::dispatch($order);
+                    } elseif ($newStatus === OrderStatus::Rejected) {
+                        OrderCancelled::dispatch($order, (string) ($validated['notes'] ?? ''));
+                    } else {
+                        OrderStatusChanged::dispatch($order, $previousStatus, $newStatus);
+                    }
+                }
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
 
         return back()->with('success', 'Status pesanan berhasil diperbarui.');
     }

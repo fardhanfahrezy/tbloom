@@ -25,7 +25,7 @@ export type CakeCardItem = {
 
 export function CakeCard({ cake }: { cake: CakeCardItem }) {
     return (
-        <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-colors hover:border-primary/45">
+        <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all duration-200 hover:border-primary/45 hover:shadow-md">
             <Link
                 href={cakesRoutes.show({ cake: cake.slug })}
                 className="aspect-[4/3] w-full overflow-hidden border-b border-border"

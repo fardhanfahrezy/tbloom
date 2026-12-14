@@ -176,7 +176,7 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
                 <div className="space-y-1">
-                    <h1 className="type-page-title">Master Opsi Kue</h1>
+                    <h1 className="type-page-title">Opsi Kue</h1>
                     <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                         Kelola daftar Ukuran, Rasa (Flavor), dan Isian (Filling)
                         yang dapat dipasang ke masing-masing produk kue.

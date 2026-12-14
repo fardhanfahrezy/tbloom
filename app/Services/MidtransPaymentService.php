@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Events\OrderStatusChanged;
+use App\Events\PaymentFailed;
+use App\Events\PaymentSucceeded;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
@@ -132,6 +135,11 @@ class MidtransPaymentService
         $paymentType = $payload['payment_type'] ?? null;
 
         $shouldReleaseCapacity = false;
+        $previousPaymentStatus = $order->payment_status;
+        $previousOrderStatus = $order->order_status;
+        $resolvedPaymentStatus = $previousPaymentStatus;
+        $resolvedOrderStatus = $previousOrderStatus;
+        $resolvedNotes = '';
 
         DB::transaction(function () use (
             $order,
@@ -141,6 +149,9 @@ class MidtransPaymentService
             $paymentType,
             $payload,
             &$shouldReleaseCapacity,
+            &$resolvedPaymentStatus,
+            &$resolvedOrderStatus,
+            &$resolvedNotes,
         ): void {
             $previousOrderStatus = $order->order_status;
 
@@ -206,11 +217,45 @@ class MidtransPaymentService
             if ($orderStatus === OrderStatus::Rejected) {
                 $shouldReleaseCapacity = true;
             }
+
+            $resolvedPaymentStatus = $paymentStatus;
+            $resolvedOrderStatus = $orderStatus;
+            $resolvedNotes = $notes;
         });
 
         if ($shouldReleaseCapacity) {
             $this->capacityService->releaseForOrder($order);
         }
+
+        DB::afterCommit(function () use (
+            $order,
+            $previousPaymentStatus,
+            $resolvedPaymentStatus,
+            $previousOrderStatus,
+            $resolvedOrderStatus,
+            $resolvedNotes,
+        ): void {
+            try {
+                $handledByPaymentEvent = false;
+
+                if ($previousPaymentStatus !== PaymentStatus::Paid && $resolvedPaymentStatus === PaymentStatus::Paid) {
+                    PaymentSucceeded::dispatch($order);
+                    $handledByPaymentEvent = true;
+                } elseif (
+                    $previousPaymentStatus !== $resolvedPaymentStatus
+                    && in_array($resolvedPaymentStatus, [PaymentStatus::Failed, PaymentStatus::Expired], true)
+                ) {
+                    PaymentFailed::dispatch($order, $resolvedNotes);
+                    $handledByPaymentEvent = true;
+                }
+
+                if (! $handledByPaymentEvent && $previousOrderStatus !== $resolvedOrderStatus) {
+                    OrderStatusChanged::dispatch($order, $previousOrderStatus, $resolvedOrderStatus);
+                }
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
 
         return true;
     }

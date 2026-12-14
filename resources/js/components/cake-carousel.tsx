@@ -46,7 +46,7 @@ export function CakeCarousel({ cakes }: Props) {
     return (
         <div className="space-y-4">
             <div ref={emblaRef} className="overflow-hidden">
-                <div className="-ml-4 flex">
+                <div className="-ml-4 flex" suppressHydrationWarning>
                     {cakes.map((cake) => (
                         <div
                             key={cake.id}

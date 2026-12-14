@@ -102,7 +102,13 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
 
     return (
         <>
-            <Head title="TBloom Cake — Kue Custom Pilihan" />
+            <Head title="TBloom Cake — Kue Custom Pilihan">
+                <link
+                    rel="preload"
+                    as="image"
+                    href="/assets/welcome/hero-poster.webp"
+                />
+            </Head>
 
             <div className="min-h-screen bg-background text-foreground">
                 <PublicHeader />
@@ -116,7 +122,8 @@ export default function Welcome({ featuredCakes, whatsappUrl }: Props) {
                         loop
                         muted
                         playsInline
-                        preload={shouldReduceData ? 'none' : 'metadata'}
+                        preload="none"
+                        data-reduce-data={shouldReduceData ? 'true' : 'false'}
                         poster="/assets/welcome/hero-poster.webp"
                         onPlay={() => setIsVideoPlaying(true)}
                         onPause={() => setIsVideoPlaying(false)}

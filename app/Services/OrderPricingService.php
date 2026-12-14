@@ -44,9 +44,15 @@ class OrderPricingService
         PaymentMethod $paymentMethod,
         int $deliveryFee = 0,
     ): array {
-        $sizePrice = $this->resolveOptionPrice($cake->sizes()->where('sizes.id', $sizeId)->first()?->pivot?->getAttribute('additional_price'));
-        $flavorPrice = $this->resolveOptionPrice($cake->flavors()->where('flavors.id', $flavorId)->first()?->pivot?->getAttribute('additional_price'));
-        $fillingPrice = $this->resolveOptionPrice($cake->fillings()->where('fillings.id', $fillingId)->first()?->pivot?->getAttribute('additional_price'));
+        $sizePrice = $sizeId !== null
+            ? $this->resolveOptionPrice($cake->sizes()->where('sizes.id', $sizeId)->first()?->pivot?->getAttribute('additional_price'))
+            : 0;
+        $flavorPrice = $flavorId !== null
+            ? $this->resolveOptionPrice($cake->flavors()->where('flavors.id', $flavorId)->first()?->pivot?->getAttribute('additional_price'))
+            : 0;
+        $fillingPrice = $fillingId !== null
+            ? $this->resolveOptionPrice($cake->fillings()->where('fillings.id', $fillingId)->first()?->pivot?->getAttribute('additional_price'))
+            : 0;
 
         $basePrice = $cake->base_price;
         $subtotal = $basePrice + $sizePrice + $flavorPrice + $fillingPrice;

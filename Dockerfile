@@ -34,6 +34,8 @@ COPY . .
 
 RUN APP_ENV=production \
     APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+    CACHE_STORE=array \
+    SESSION_DRIVER=array \
     npm run build
 
 FROM dunglas/frankenphp:1-php8.4 AS runtime

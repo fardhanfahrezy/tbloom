@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CakeController;
 use App\Http\Controllers\Admin\CakeOptionController;
 use App\Http\Controllers\Admin\CapacityController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Auth\WhatsAppVerificationController;
 use App\Http\Controllers\CatalogController;
@@ -120,6 +121,11 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::post('orders/{order:order_number}/sync-payment', [AdminOrderController::class, 'syncPayment'])
             ->middleware('throttle:15,1')
             ->name('orders.sync-payment');
+
+        Route::get('notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
+        Route::put('notifications/settings', [AdminNotificationController::class, 'updateSettings'])->name('notifications.settings.update');
+        Route::post('notifications/test', [AdminNotificationController::class, 'sendTest'])->name('notifications.test');
+        Route::post('notifications/outbox/{outbox}/retry', [AdminNotificationController::class, 'retry'])->name('notifications.retry');
     });
 
 Route::middleware(['auth', 'verified', 'role:owner'])

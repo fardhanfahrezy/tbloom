@@ -15,9 +15,14 @@ import {
     X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { CakeImage } from '@/components/cake-image-placeholder';
-import { DeliveryMap } from '@/components/delivery-map';
+
+const DeliveryMap = lazy(() =>
+    import('@/components/delivery-map').then((module) => ({
+        default: module.DeliveryMap,
+    })),
+);
 import InputError from '@/components/input-error';
 import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Badge } from '@/components/ui/badge';
@@ -90,7 +95,6 @@ type Props = {
         rate_per_km: number;
         max_distance_km: number;
     };
-    whatsappUrl: string;
     customer: {
         name: string;
         phone: string | null;
@@ -174,7 +178,6 @@ export default function OrderCreate({
     feeConfig,
     storeLocation,
     shippingConfig,
-    whatsappUrl,
     customer,
 }: Props) {
     const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -1607,43 +1610,51 @@ export default function OrderCreate({
                                                                 : 'Gunakan Lokasi Saat Ini'}
                                                         </Button>
                                                     </div>
-                                                    <DeliveryMap
-                                                        storeLocation={
-                                                            storeLocation
+                                                    <Suspense
+                                                        fallback={
+                                                            <div className="h-[280px] w-full animate-pulse rounded-lg border border-border bg-muted" />
                                                         }
-                                                        destination={
-                                                            form.data
-                                                                .delivery_latitude !==
-                                                                null &&
-                                                            form.data
-                                                                .delivery_longitude !==
-                                                                null
-                                                                ? {
-                                                                      latitude:
-                                                                          form
-                                                                              .data
-                                                                              .delivery_latitude,
-                                                                      longitude:
-                                                                          form
-                                                                              .data
-                                                                              .delivery_longitude,
-                                                                  }
-                                                                : null
-                                                        }
-                                                        routeGeometry={
-                                                            preview?.shipping
-                                                                ?.geometry ?? []
-                                                        }
-                                                        onSelectLocation={(
-                                                            lat,
-                                                            lng,
-                                                        ) =>
-                                                            void handleMapSelectLocation(
+                                                    >
+                                                        <DeliveryMap
+                                                            storeLocation={
+                                                                storeLocation
+                                                            }
+                                                            destination={
+                                                                form.data
+                                                                    .delivery_latitude !==
+                                                                    null &&
+                                                                form.data
+                                                                    .delivery_longitude !==
+                                                                    null
+                                                                    ? {
+                                                                          latitude:
+                                                                              form
+                                                                                  .data
+                                                                                  .delivery_latitude,
+                                                                          longitude:
+                                                                              form
+                                                                                  .data
+                                                                                  .delivery_longitude,
+                                                                      }
+                                                                    : null
+                                                            }
+                                                            routeGeometry={
+                                                                preview
+                                                                    ?.shipping
+                                                                    ?.geometry ??
+                                                                []
+                                                            }
+                                                            onSelectLocation={(
                                                                 lat,
                                                                 lng,
-                                                            )
-                                                        }
-                                                    />
+                                                            ) =>
+                                                                void handleMapSelectLocation(
+                                                                    lat,
+                                                                    lng,
+                                                                )
+                                                            }
+                                                        />
+                                                    </Suspense>
                                                 </div>
 
                                                 {form.data.delivery_latitude !==
