@@ -20,11 +20,7 @@ class ShippingService
      */
     public function storeLocation(): array
     {
-        return [
-            'address' => StoreSetting::getValue('store_address', self::DEFAULT_STORE_ADDRESS) ?? self::DEFAULT_STORE_ADDRESS,
-            'latitude' => (float) (StoreSetting::getValue('store_latitude', (string) self::DEFAULT_STORE_LATITUDE) ?? self::DEFAULT_STORE_LATITUDE),
-            'longitude' => (float) (StoreSetting::getValue('store_longitude', (string) self::DEFAULT_STORE_LONGITUDE) ?? self::DEFAULT_STORE_LONGITUDE),
-        ];
+        return StoreSetting::storeLocation();
     }
 
     /**
@@ -37,12 +33,7 @@ class ShippingService
      */
     public function tariffConfig(): array
     {
-        return [
-            'base_fee' => max(0, (int) StoreSetting::getValue('shipping_base_fee', '10000')),
-            'base_distance_km' => max(0.0, (float) StoreSetting::getValue('shipping_base_distance_km', '2')),
-            'rate_per_km' => max(0, (int) StoreSetting::getValue('shipping_rate_per_km', '3000')),
-            'max_distance_km' => max(0.0, (float) StoreSetting::getValue('shipping_max_distance_km', '0')),
-        ];
+        return StoreSetting::shippingTariff();
     }
 
     /**

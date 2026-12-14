@@ -13,15 +13,7 @@ class OrderPricingService
      */
     public function feeConfig(): array
     {
-        $type = StoreSetting::getValue('midtrans_fee_type', 'fixed') === 'percent'
-            ? 'percent'
-            : 'fixed';
-        $value = max(0.0, (float) StoreSetting::getValue('midtrans_fee_value', '4000'));
-
-        return [
-            'type' => $type,
-            'value' => $value,
-        ];
+        return StoreSetting::midtransFeeConfig();
     }
 
     /**

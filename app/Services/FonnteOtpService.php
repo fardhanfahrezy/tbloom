@@ -6,15 +6,17 @@ use App\Models\User;
 use App\Models\WhatsappOtp;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Throwable;
 
 class FonnteOtpService
 {
     public const int MAX_ATTEMPTS = 5;
 
     public const int EXPIRES_IN_MINUTES = 10;
+
+    public function __construct(
+        private ?FonnteService $fonnteService = null,
+    ) {}
 
     /**
      * Generate a 6-digit OTP, persist its hash, and dispatch via Fonnte API.
@@ -42,44 +44,20 @@ class FonnteOtpService
             ]);
         });
 
-        $token = config('services.fonnte.token');
+        $message = "Kode OTP TBloom Cake Anda adalah: {$code}. Berlaku ".self::EXPIRES_IN_MINUTES.' menit. Jangan bagikan kode ini kepada siapa pun.';
+        $result = ($this->fonnteService ?? new FonnteService)->sendWithConfiguredToken($user->phone, $message);
 
-        if (! is_string($token) || $token === '') {
-            Log::warning('Fonnte token is not configured; WhatsApp OTP was stored without external dispatch.', [
+        if (! $result['success']) {
+            Log::warning('Fonnte OTP dispatch failed.', [
                 'user_id' => $user->id,
+                'http_status' => $result['http_status'],
+                'error' => $result['error_message'],
             ]);
 
             return false;
         }
 
-        $apiUrl = (string) config('services.fonnte.api_url', 'https://api.fonnte.com/send');
-
-        try {
-            $response = Http::withHeaders([
-                'Authorization' => $token,
-            ])->timeout(10)->asForm()->post($apiUrl, [
-                'target' => $user->phone,
-                'message' => "Kode OTP TBloom Cake Anda adalah: {$code}. Berlaku ".self::EXPIRES_IN_MINUTES.' menit. Jangan bagikan kode ini kepada siapa pun.',
-            ]);
-
-            if (! $response->successful()) {
-                Log::error('Fonnte OTP request returned non-success status.', [
-                    'user_id' => $user->id,
-                    'status' => $response->status(),
-                ]);
-
-                return false;
-            }
-
-            return true;
-        } catch (Throwable $exception) {
-            Log::error('Fonnte OTP request failed.', [
-                'user_id' => $user->id,
-                'message' => $exception->getMessage(),
-            ]);
-
-            return false;
-        }
+        return true;
     }
 
     /**

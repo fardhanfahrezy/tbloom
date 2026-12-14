@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Webhooks;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\MidtransPaymentService;
+use App\Services\OrderLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,6 +13,7 @@ class MidtransWebhookController extends Controller
 {
     public function __construct(
         private MidtransPaymentService $midtransService,
+        private OrderLifecycleService $lifecycleService,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -32,7 +34,7 @@ class MidtransWebhookController extends Controller
             return response()->json(['message' => 'Pesanan tidak ditemukan.'], 404);
         }
 
-        $this->midtransService->applyTransactionStatus($order, (array) $request->all());
+        $this->lifecycleService->applyPaymentOutcome($order, (array) $request->all());
 
         return response()->json(['message' => 'OK']);
     }

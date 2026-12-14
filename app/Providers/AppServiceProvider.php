@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Listeners\OrderWhatsAppNotificationSubscriber;
+use App\Services\WhatsAppNotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        Event::subscribe(OrderWhatsAppNotificationSubscriber::class);
+        Event::subscribe(WhatsAppNotificationService::class);
     }
 
     /**

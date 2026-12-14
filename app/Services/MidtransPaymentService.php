@@ -4,22 +4,13 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
-use App\Events\OrderStatusChanged;
-use App\Events\PaymentFailed;
-use App\Events\PaymentSucceeded;
 use App\Models\Order;
-use App\Models\OrderStatusHistory;
 use App\Models\Payment;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class MidtransPaymentService
 {
-    public function __construct(
-        private CapacityService $capacityService,
-    ) {}
-
     public function isConfigured(): bool
     {
         return filled(config('services.midtrans.server_key')) && filled(config('services.midtrans.client_key'));
@@ -125,142 +116,75 @@ class MidtransPaymentService
     }
 
     /**
+     * Parse a Midtrans status/webhook payload into domain payment and order statuses.
+     *
      * @param  array<string, mixed>  $payload
+     * @return array{
+     *     payment_record_status: string,
+     *     payment_status: PaymentStatus|null,
+     *     order_status: OrderStatus|null,
+     *     notes: string,
+     *     transaction_id: string|null,
+     *     payment_type: string|null
+     * }
      */
-    public function applyTransactionStatus(Order $order, array $payload): bool
+    public function parseTransactionPayload(array $payload): array
     {
         $transactionStatus = (string) ($payload['transaction_status'] ?? '');
         $fraudStatus = (string) ($payload['fraud_status'] ?? 'accept');
-        $transactionId = $payload['transaction_id'] ?? null;
-        $paymentType = $payload['payment_type'] ?? null;
+        $transactionId = is_string($payload['transaction_id'] ?? null) ? $payload['transaction_id'] : null;
+        $paymentType = is_string($payload['payment_type'] ?? null) ? $payload['payment_type'] : null;
 
-        $shouldReleaseCapacity = false;
-        $previousPaymentStatus = $order->payment_status;
-        $previousOrderStatus = $order->order_status;
-        $resolvedPaymentStatus = $previousPaymentStatus;
-        $resolvedOrderStatus = $previousOrderStatus;
-        $resolvedNotes = '';
+        [$paymentRecordStatus, $paymentStatus, $orderStatus, $notes] = match (true) {
+            $transactionStatus === 'capture' && $fraudStatus === 'accept',
+            $transactionStatus === 'settlement' => [
+                'settlement',
+                PaymentStatus::Paid,
+                OrderStatus::PaymentConfirmed,
+                'Pembayaran Midtrans berhasil dikonfirmasi.',
+            ],
+            $transactionStatus === 'pending' => [
+                'pending',
+                PaymentStatus::Pending,
+                OrderStatus::AwaitingPayment,
+                'Menunggu penyelesaian pembayaran di Midtrans.',
+            ],
+            $transactionStatus === 'expire' => [
+                'expire',
+                PaymentStatus::Expired,
+                OrderStatus::Rejected,
+                'Pembayaran Midtrans kedaluwarsa; kapasitas dikembalikan.',
+            ],
+            in_array($transactionStatus, ['cancel', 'deny'], true) => [
+                $transactionStatus,
+                PaymentStatus::Failed,
+                OrderStatus::Rejected,
+                "Pembayaran Midtrans ({$transactionStatus}); kapasitas dikembalikan.",
+            ],
+            default => [
+                $transactionStatus !== '' ? $transactionStatus : 'pending',
+                null,
+                null,
+                'Notifikasi status Midtrans diterima.',
+            ],
+        };
 
-        DB::transaction(function () use (
-            $order,
-            $transactionStatus,
-            $fraudStatus,
-            $transactionId,
-            $paymentType,
-            $payload,
-            &$shouldReleaseCapacity,
-            &$resolvedPaymentStatus,
-            &$resolvedOrderStatus,
-            &$resolvedNotes,
-        ): void {
-            $previousOrderStatus = $order->order_status;
-
-            [$paymentRecordStatus, $paymentStatus, $orderStatus, $notes] = match (true) {
-                $transactionStatus === 'capture' && $fraudStatus === 'accept',
-                $transactionStatus === 'settlement' => [
-                    'settlement',
-                    PaymentStatus::Paid,
-                    OrderStatus::PaymentConfirmed,
-                    'Pembayaran Midtrans berhasil dikonfirmasi.',
-                ],
-                $transactionStatus === 'pending' => [
-                    'pending',
-                    PaymentStatus::Pending,
-                    OrderStatus::AwaitingPayment,
-                    'Menunggu penyelesaian pembayaran di Midtrans.',
-                ],
-                $transactionStatus === 'expire' => [
-                    'expire',
-                    PaymentStatus::Expired,
-                    OrderStatus::Rejected,
-                    'Pembayaran Midtrans kedaluwarsa; kapasitas dikembalikan.',
-                ],
-                in_array($transactionStatus, ['cancel', 'deny'], true) => [
-                    $transactionStatus,
-                    PaymentStatus::Failed,
-                    OrderStatus::Rejected,
-                    "Pembayaran Midtrans ({$transactionStatus}); kapasitas dikembalikan.",
-                ],
-                default => [
-                    $transactionStatus ?: 'pending',
-                    $order->payment_status,
-                    $order->order_status,
-                    'Notifikasi status Midtrans diterima.',
-                ],
-            };
-
-            if ($order->payment !== null) {
-                $order->payment->update([
-                    'midtrans_transaction_id' => is_string($transactionId) ? $transactionId : $order->payment->midtrans_transaction_id,
-                    'payment_type' => is_string($paymentType) ? $paymentType : $order->payment->payment_type,
-                    'status' => $paymentRecordStatus,
-                    'raw_response' => $payload,
-                    'paid_at' => $paymentStatus === PaymentStatus::Paid ? ($order->payment->paid_at ?? now()) : $order->payment->paid_at,
-                ]);
-            }
-
-            $order->update([
-                'payment_status' => $paymentStatus->value,
-                'order_status' => $orderStatus->value,
-            ]);
-
-            if ($previousOrderStatus !== $orderStatus) {
-                OrderStatusHistory::query()->create([
-                    'order_id' => $order->id,
-                    'changed_by_user_id' => null,
-                    'from_status' => $previousOrderStatus->value,
-                    'to_status' => $orderStatus->value,
-                    'notes' => $notes,
-                ]);
-            }
-
-            if ($orderStatus === OrderStatus::Rejected) {
-                $shouldReleaseCapacity = true;
-            }
-
-            $resolvedPaymentStatus = $paymentStatus;
-            $resolvedOrderStatus = $orderStatus;
-            $resolvedNotes = $notes;
-        });
-
-        if ($shouldReleaseCapacity) {
-            $this->capacityService->releaseForOrder($order);
-        }
-
-        DB::afterCommit(function () use (
-            $order,
-            $previousPaymentStatus,
-            $resolvedPaymentStatus,
-            $previousOrderStatus,
-            $resolvedOrderStatus,
-            $resolvedNotes,
-        ): void {
-            try {
-                $handledByPaymentEvent = false;
-
-                if ($previousPaymentStatus !== PaymentStatus::Paid && $resolvedPaymentStatus === PaymentStatus::Paid) {
-                    PaymentSucceeded::dispatch($order);
-                    $handledByPaymentEvent = true;
-                } elseif (
-                    $previousPaymentStatus !== $resolvedPaymentStatus
-                    && in_array($resolvedPaymentStatus, [PaymentStatus::Failed, PaymentStatus::Expired], true)
-                ) {
-                    PaymentFailed::dispatch($order, $resolvedNotes);
-                    $handledByPaymentEvent = true;
-                }
-
-                if (! $handledByPaymentEvent && $previousOrderStatus !== $resolvedOrderStatus) {
-                    OrderStatusChanged::dispatch($order, $previousOrderStatus, $resolvedOrderStatus);
-                }
-            } catch (\Throwable $exception) {
-                report($exception);
-            }
-        });
-
-        return true;
+        return [
+            'payment_record_status' => $paymentRecordStatus,
+            'payment_status' => $paymentStatus,
+            'order_status' => $orderStatus,
+            'notes' => $notes,
+            'transaction_id' => $transactionId,
+            'payment_type' => $paymentType,
+        ];
     }
 
-    public function syncStatus(Order $order): ?string
+    /**
+     * Fetch the latest transaction status payload from Midtrans HTTP API.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function fetchTransactionStatus(Order $order): ?array
     {
         $serverKey = (string) config('services.midtrans.server_key', '');
 
@@ -280,11 +204,8 @@ class MidtransPaymentService
                 return null;
             }
 
-            /** @var array<string, mixed> $data */
-            $data = (array) $response->json();
-            $this->applyTransactionStatus($order, $data);
-
-            return (string) ($data['transaction_status'] ?? null);
+            /** @var array<string, mixed> */
+            return (array) $response->json();
         } catch (\Throwable $exception) {
             Log::warning('Midtrans syncStatus error', [
                 'order_number' => $order->order_number,

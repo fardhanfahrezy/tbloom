@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\NotificationSetting;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -9,6 +10,24 @@ use Throwable;
 
 class FonnteService
 {
+    /**
+     * Send a WhatsApp text message using the configured DB or .env Fonnte token.
+     *
+     * @return array{
+     *     success: bool,
+     *     http_status: int|null,
+     *     provider_message_id: string|null,
+     *     provider_response: array<string, mixed>|null,
+     *     error_message: string|null
+     * }
+     */
+    public function sendWithConfiguredToken(string $targetPhone, string $message): array
+    {
+        $token = (string) (NotificationSetting::current()->resolvedToken() ?? '');
+
+        return $this->sendMessage($targetPhone, $message, $token);
+    }
+
     /**
      * Send a WhatsApp text message via Fonnte API without exposing credentials.
      *

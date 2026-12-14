@@ -3,22 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
-use App\Events\OrderCancelled;
-use App\Events\OrderCompleted;
-use App\Events\OrderStatusChanged;
-use App\Events\PaymentSucceeded;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\StoreSetting;
-use App\Services\CapacityService;
-use App\Services\MidtransPaymentService;
+use App\Services\OrderLifecycleService;
 use App\Services\OrderPricingService;
 use App\Services\ShippingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,10 +19,9 @@ use Inertia\Response;
 class OrderController extends Controller
 {
     public function __construct(
-        private CapacityService $capacityService,
         private OrderPricingService $pricingService,
-        private MidtransPaymentService $midtransService,
         private ShippingService $shippingService,
+        private OrderLifecycleService $lifecycleService,
     ) {}
 
     public function index(Request $request): Response
@@ -171,56 +163,14 @@ class OrderController extends Controller
 
         $newStatus = OrderStatus::from($validated['order_status']);
         $markPaid = (bool) ($validated['mark_paid'] ?? false);
-        $previousStatus = $order->order_status;
-        $previousPaymentStatus = $order->payment_status;
 
-        DB::transaction(function () use ($request, $order, $newStatus, $markPaid, $validated, $previousStatus): void {
-            $order->order_status = $newStatus;
-
-            if ($markPaid) {
-                $order->payment_status = PaymentStatus::Paid;
-                $order->payment?->update([
-                    'status' => 'settlement',
-                    'paid_at' => now(),
-                ]);
-            } elseif ($newStatus === OrderStatus::Rejected && $order->payment_status !== PaymentStatus::Paid) {
-                $order->payment_status = PaymentStatus::Failed;
-            }
-
-            $order->save();
-
-            OrderStatusHistory::query()->create([
-                'order_id' => $order->id,
-                'changed_by_user_id' => $request->user()->id,
-                'from_status' => $previousStatus->value,
-                'to_status' => $newStatus->value,
-                'notes' => $validated['notes'] ?? ($markPaid ? 'Pembayaran dikonfirmasi & status diperbarui Admin.' : 'Status pesanan diperbarui oleh Admin.'),
-            ]);
-        });
-
-        if ($newStatus === OrderStatus::Rejected) {
-            $this->capacityService->releaseForOrder($order);
-        }
-
-        DB::afterCommit(function () use ($order, $previousStatus, $newStatus, $previousPaymentStatus, $markPaid, $validated): void {
-            try {
-                if ($markPaid && $previousPaymentStatus !== PaymentStatus::Paid) {
-                    PaymentSucceeded::dispatch($order);
-                }
-
-                if ($previousStatus !== $newStatus) {
-                    if ($newStatus === OrderStatus::Completed) {
-                        OrderCompleted::dispatch($order);
-                    } elseif ($newStatus === OrderStatus::Rejected) {
-                        OrderCancelled::dispatch($order, (string) ($validated['notes'] ?? ''));
-                    } else {
-                        OrderStatusChanged::dispatch($order, $previousStatus, $newStatus);
-                    }
-                }
-            } catch (\Throwable $exception) {
-                report($exception);
-            }
-        });
+        $this->lifecycleService->transitionByAdmin(
+            $order,
+            $request->user(),
+            $newStatus,
+            $markPaid,
+            $validated['notes'] ?? null,
+        );
 
         return back()->with('success', 'Status pesanan berhasil diperbarui.');
     }
@@ -229,7 +179,7 @@ class OrderController extends Controller
     {
         $order->loadMissing('payment');
 
-        $status = $this->midtransService->syncStatus($order);
+        $status = $this->lifecycleService->syncMidtransStatus($order);
 
         if ($status === 'settlement' || $status === 'capture') {
             return back()->with('success', 'Pembayaran Midtrans berhasil disinkronkan sebagai Lunas.');
@@ -257,8 +207,10 @@ class OrderController extends Controller
             ]);
         }
 
-        StoreSetting::setValue('midtrans_fee_type', $validated['midtrans_fee_type']);
-        StoreSetting::setValue('midtrans_fee_value', (string) $validated['midtrans_fee_value']);
+        StoreSetting::setValues([
+            'midtrans_fee_type' => $validated['midtrans_fee_type'],
+            'midtrans_fee_value' => (string) $validated['midtrans_fee_value'],
+        ]);
 
         return back()->with('success', 'Pengaturan biaya layanan Midtrans berhasil disimpan.');
     }
@@ -275,13 +227,15 @@ class OrderController extends Controller
             'shipping_max_distance_km' => ['required', 'numeric', 'min:0', 'max:500'],
         ]);
 
-        StoreSetting::setValue('store_address', $validated['store_address']);
-        StoreSetting::setValue('store_latitude', (string) $validated['store_latitude']);
-        StoreSetting::setValue('store_longitude', (string) $validated['store_longitude']);
-        StoreSetting::setValue('shipping_base_fee', (string) $validated['shipping_base_fee']);
-        StoreSetting::setValue('shipping_base_distance_km', (string) $validated['shipping_base_distance_km']);
-        StoreSetting::setValue('shipping_rate_per_km', (string) $validated['shipping_rate_per_km']);
-        StoreSetting::setValue('shipping_max_distance_km', (string) $validated['shipping_max_distance_km']);
+        StoreSetting::setValues([
+            'store_address' => $validated['store_address'],
+            'store_latitude' => (string) $validated['store_latitude'],
+            'store_longitude' => (string) $validated['store_longitude'],
+            'shipping_base_fee' => (string) $validated['shipping_base_fee'],
+            'shipping_base_distance_km' => (string) $validated['shipping_base_distance_km'],
+            'shipping_rate_per_km' => (string) $validated['shipping_rate_per_km'],
+            'shipping_max_distance_km' => (string) $validated['shipping_max_distance_km'],
+        ]);
 
         return back()->with('success', 'Pengaturan lokasi toko & tarif ongkos kirim berhasil disimpan.');
     }

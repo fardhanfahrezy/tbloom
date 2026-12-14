@@ -5,6 +5,12 @@ namespace App\Services;
 use App\Enums\NotificationEventType;
 use App\Enums\NotificationOutboxStatus;
 use App\Enums\OrderStatus;
+use App\Events\OrderCancelled;
+use App\Events\OrderCompleted;
+use App\Events\OrderCreated;
+use App\Events\OrderStatusChanged;
+use App\Events\PaymentFailed;
+use App\Events\PaymentSucceeded;
 use App\Jobs\SendWhatsAppNotificationJob;
 use App\Models\NotificationLog;
 use App\Models\NotificationOutbox;
@@ -13,117 +19,127 @@ use App\Models\Order;
 use App\Models\StoreSetting;
 use App\Support\PhoneNumber;
 use Illuminate\Database\QueryException;
+use Illuminate\Events\Dispatcher;
 use Throwable;
 
 class WhatsAppNotificationService
 {
-    public function dispatchOrderCreated(Order $order): void
+    /**
+     * @return array<class-string, string>
+     */
+    public function subscribe(Dispatcher $events): array
     {
-        $order->loadMissing(['user:id,name,phone', 'cake:id,name']);
+        return [
+            OrderCreated::class => 'handleOrderCreated',
+            PaymentSucceeded::class => 'handlePaymentSucceeded',
+            PaymentFailed::class => 'handlePaymentFailed',
+            OrderStatusChanged::class => 'handleOrderStatusChanged',
+            OrderCancelled::class => 'handleOrderCancelled',
+            OrderCompleted::class => 'handleOrderCompleted',
+        ];
+    }
 
-        $this->enqueueForAdmin(
+    public function handleOrderCreated(OrderCreated $event): void
+    {
+        $this->dispatchOrderEvent(
             event: NotificationEventType::OrderCreated,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:OrderCreated:recipient:admin",
-            message: $this->buildAdminOrderCreatedMessage($order),
-        );
-
-        $this->enqueueForCustomer(
-            event: NotificationEventType::OrderCreated,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:OrderCreated:recipient:customer",
-            message: $this->buildCustomerOrderCreatedMessage($order),
+            order: $event->order,
+            adminMessage: fn (Order $order): string => $this->buildAdminOrderCreatedMessage($order),
+            customerMessage: fn (Order $order): string => $this->buildCustomerOrderCreatedMessage($order),
         );
     }
 
-    public function dispatchPaymentSucceeded(Order $order): void
+    public function handlePaymentSucceeded(PaymentSucceeded $event): void
     {
-        $order->loadMissing(['user:id,name,phone', 'cake:id,name']);
-
-        $this->enqueueForAdmin(
+        $this->dispatchOrderEvent(
             event: NotificationEventType::PaymentSucceeded,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:PaymentSucceeded:recipient:admin",
-            message: $this->buildAdminPaymentSucceededMessage($order),
-        );
-
-        $this->enqueueForCustomer(
-            event: NotificationEventType::PaymentSucceeded,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:PaymentSucceeded:recipient:customer",
-            message: $this->buildCustomerPaymentSucceededMessage($order),
+            order: $event->order,
+            adminMessage: fn (Order $order): string => $this->buildAdminPaymentSucceededMessage($order),
+            customerMessage: fn (Order $order): string => $this->buildCustomerPaymentSucceededMessage($order),
         );
     }
 
-    public function dispatchPaymentFailed(Order $order, string $reason = ''): void
+    public function handlePaymentFailed(PaymentFailed $event): void
     {
-        $order->loadMissing(['user:id,name,phone', 'cake:id,name']);
-
-        $this->enqueueForAdmin(
+        $this->dispatchOrderEvent(
             event: NotificationEventType::PaymentFailed,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:PaymentFailed:recipient:admin",
-            message: $this->buildAdminPaymentFailedMessage($order, $reason),
-        );
-
-        $this->enqueueForCustomer(
-            event: NotificationEventType::PaymentFailed,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:PaymentFailed:recipient:customer",
-            message: $this->buildCustomerPaymentFailedMessage($order, $reason),
+            order: $event->order,
+            adminMessage: fn (Order $order): string => $this->buildAdminPaymentFailedMessage($order, $event->reason),
+            customerMessage: fn (Order $order): string => $this->buildCustomerPaymentFailedMessage($order, $event->reason),
         );
     }
 
-    public function dispatchOrderStatusChanged(Order $order, OrderStatus $previousStatus, OrderStatus $newStatus): void
+    public function handleOrderStatusChanged(OrderStatusChanged $event): void
     {
-        $order->loadMissing(['user:id,name,phone', 'cake:id,name']);
+        $suffix = "{$event->previousStatus->value}-to-{$event->newStatus->value}";
 
-        $suffix = "{$previousStatus->value}-to-{$newStatus->value}";
-
-        $this->enqueueForCustomer(
+        $this->dispatchOrderEvent(
             event: NotificationEventType::OrderStatusChanged,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:OrderStatusChanged:recipient:customer:{$suffix}",
-            message: $this->buildCustomerStatusChangedMessage($order, $newStatus),
+            order: $event->order,
+            adminMessage: null,
+            customerMessage: fn (Order $order): string => $this->buildCustomerStatusChangedMessage($order, $event->newStatus),
+            keySuffix: $suffix,
         );
     }
 
-    public function dispatchOrderCancelled(Order $order, string $reason = ''): void
+    public function handleOrderCancelled(OrderCancelled $event): void
     {
-        $order->loadMissing(['user:id,name,phone', 'cake:id,name']);
-
-        $this->enqueueForAdmin(
+        $this->dispatchOrderEvent(
             event: NotificationEventType::OrderCancelled,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:OrderCancelled:recipient:admin",
-            message: $this->buildAdminCancelledMessage($order, $reason),
-        );
-
-        $this->enqueueForCustomer(
-            event: NotificationEventType::OrderCancelled,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:OrderCancelled:recipient:customer",
-            message: $this->buildCustomerCancelledMessage($order, $reason),
+            order: $event->order,
+            adminMessage: fn (Order $order): string => $this->buildAdminCancelledMessage($order, $event->reason),
+            customerMessage: fn (Order $order): string => $this->buildCustomerCancelledMessage($order, $event->reason),
         );
     }
 
-    public function dispatchOrderCompleted(Order $order): void
+    public function handleOrderCompleted(OrderCompleted $event): void
     {
+        $this->dispatchOrderEvent(
+            event: NotificationEventType::OrderCompleted,
+            order: $event->order,
+            adminMessage: fn (Order $order): string => $this->buildAdminCompletedMessage($order),
+            customerMessage: fn (Order $order): string => $this->buildCustomerCompletedMessage($order),
+        );
+    }
+
+    /**
+     * @param  (callable(Order): string)|null  $adminMessage
+     * @param  (callable(Order): string)|null  $customerMessage
+     */
+    private function dispatchOrderEvent(
+        NotificationEventType $event,
+        Order $order,
+        ?callable $adminMessage,
+        ?callable $customerMessage,
+        ?string $keySuffix = null,
+    ): void {
+        $setting = NotificationSetting::current();
+
+        if (! $setting->is_enabled || ! $setting->isEventEnabled($event)) {
+            return;
+        }
+
         $order->loadMissing(['user:id,name,phone', 'cake:id,name']);
+        $suffix = $keySuffix !== null ? ":{$keySuffix}" : '';
 
-        $this->enqueueForAdmin(
-            event: NotificationEventType::OrderCompleted,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:OrderCompleted:recipient:admin",
-            message: $this->buildAdminCompletedMessage($order),
-        );
+        if ($adminMessage !== null) {
+            $this->enqueueForAdmin(
+                setting: $setting,
+                event: $event,
+                order: $order,
+                idempotencyKey: "order:{$order->id}:event:{$event->value}:recipient:admin{$suffix}",
+                message: $adminMessage($order),
+            );
+        }
 
-        $this->enqueueForCustomer(
-            event: NotificationEventType::OrderCompleted,
-            order: $order,
-            idempotencyKey: "order:{$order->id}:event:OrderCompleted:recipient:customer",
-            message: $this->buildCustomerCompletedMessage($order),
-        );
+        if ($customerMessage !== null) {
+            $this->enqueueForCustomer(
+                event: $event,
+                order: $order,
+                idempotencyKey: "order:{$order->id}:event:{$event->value}:recipient:customer{$suffix}",
+                message: $customerMessage($order),
+            );
+        }
     }
 
     public function sendTestMessage(string $targetPhone, ?string $customMessage = null): NotificationOutbox
@@ -189,17 +205,12 @@ class WhatsAppNotificationService
     }
 
     private function enqueueForAdmin(
+        NotificationSetting $setting,
         NotificationEventType $event,
         Order $order,
         string $idempotencyKey,
         string $message,
     ): void {
-        $setting = NotificationSetting::current();
-
-        if (! $setting->is_enabled || ! $setting->isEventEnabled($event)) {
-            return;
-        }
-
         $adminPhone = $this->resolveAdminPhone($setting);
 
         if ($adminPhone === null) {
@@ -231,12 +242,6 @@ class WhatsAppNotificationService
         string $idempotencyKey,
         string $message,
     ): void {
-        $setting = NotificationSetting::current();
-
-        if (! $setting->is_enabled || ! $setting->isEventEnabled($event)) {
-            return;
-        }
-
         $rawPhone = $order->user?->phone;
 
         if (! is_string($rawPhone) || ! PhoneNumber::isValidIndonesianMobile($rawPhone)) {

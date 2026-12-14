@@ -6,25 +6,22 @@ use App\Enums\FulfillmentMethod;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
-use App\Events\OrderCreated;
 use App\Http\Requests\StoreOrderRequest;
 use App\Models\Cake;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
-use App\Models\Payment;
 use App\Models\PickupDeliveryTimeSlot;
 use App\Services\CapacityService;
 use App\Services\ImageUploadService;
 use App\Services\MidtransPaymentService;
+use App\Services\OrderLifecycleService;
 use App\Services\OrderPricingService;
+use App\Services\OrderQuoteService;
 use App\Services\ShippingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -36,6 +33,8 @@ class OrderController extends Controller
         private MidtransPaymentService $midtransService,
         private ImageUploadService $imageUploadService,
         private ShippingService $shippingService,
+        private OrderQuoteService $quoteService,
+        private OrderLifecycleService $lifecycleService,
     ) {}
 
     public function index(Request $request): Response
@@ -151,74 +150,8 @@ class OrderController extends Controller
 
         /** @var Cake $cake */
         $cake = Cake::query()->findOrFail($validated['cake_id']);
-        $fulfillmentMethod = FulfillmentMethod::tryFrom((string) ($validated['fulfillment_method'] ?? FulfillmentMethod::Pickup->value))
-            ?? FulfillmentMethod::Pickup;
-        $paymentMethod = PaymentMethod::tryFrom((string) ($validated['payment_method'] ?? PaymentMethod::Cash->value))
-            ?? PaymentMethod::Cash;
 
-        $shipping = null;
-        $deliveryFee = 0;
-
-        if (
-            $fulfillmentMethod === FulfillmentMethod::Delivery
-            && isset($validated['delivery_latitude'], $validated['delivery_longitude'])
-        ) {
-            $shipping = $this->shippingService->calculateRoute(
-                (float) $validated['delivery_latitude'],
-                (float) $validated['delivery_longitude'],
-            );
-
-            if ($shipping['success'] && $shipping['within_range']) {
-                $deliveryFee = $shipping['delivery_fee'];
-            }
-        }
-
-        $pricing = $this->pricingService->calculate(
-            $cake,
-            isset($validated['size_id']) ? (int) $validated['size_id'] : null,
-            isset($validated['flavor_id']) ? (int) $validated['flavor_id'] : null,
-            isset($validated['filling_id']) ? (int) $validated['filling_id'] : null,
-            $paymentMethod,
-            $deliveryFee,
-        );
-
-        $earliest = $this->capacityService->earliestValidDate($cake);
-        $dateResult = [
-            'valid' => false,
-            'available' => false,
-            'remaining_capacity' => 0,
-            'message' => null,
-        ];
-
-        if (! empty($validated['required_date'])) {
-            $parsedDate = $this->capacityService->parseDate($validated['required_date']);
-            $eligible = $this->capacityService->isDateEligibleForCake($cake, $parsedDate);
-            $availability = $this->capacityService->checkAvailability($parsedDate);
-
-            if (! $eligible) {
-                $dateResult['message'] = "Pemesanan kue ini minimal H-{$cake->minimum_order_days} (paling cepat {$earliest->format('d M Y')}).";
-            } elseif ($availability['is_closed']) {
-                $dateResult['valid'] = true;
-                $dateResult['message'] = 'Pemesanan pada tanggal tersebut sedang ditutup oleh toko.';
-            } elseif (! $availability['is_available']) {
-                $dateResult['valid'] = true;
-                $dateResult['message'] = 'Kapasitas produksi pada tanggal tersebut sudah penuh.';
-            } else {
-                $dateResult = [
-                    'valid' => true,
-                    'available' => true,
-                    'remaining_capacity' => $availability['remaining_capacity'],
-                    'message' => "Tersedia ({$availability['remaining_capacity']} slot kue tersisa).",
-                ];
-            }
-        }
-
-        return response()->json([
-            'pricing' => $pricing,
-            'shipping' => $shipping,
-            'date' => $dateResult,
-            'earliest_date' => $earliest->format('Y-m-d'),
-        ]);
+        return response()->json($this->quoteService->quotePreview($cake, $validated));
     }
 
     public function store(StoreOrderRequest $request): RedirectResponse
@@ -227,133 +160,20 @@ class OrderController extends Controller
 
         /** @var Cake $cake */
         $cake = Cake::query()->findOrFail($validated['cake_id']);
-        $requiredDate = $this->capacityService->parseDate($validated['required_date']);
-        $paymentMethod = PaymentMethod::from($validated['payment_method']);
         $fulfillmentMethod = FulfillmentMethod::from($validated['fulfillment_method']);
-
-        $deliveryFee = 0;
-        $deliveryDistanceKm = null;
-        $deliveryLat = null;
-        $deliveryLng = null;
-
-        if ($fulfillmentMethod === FulfillmentMethod::Delivery) {
-            $deliveryLat = (float) $validated['delivery_latitude'];
-            $deliveryLng = (float) $validated['delivery_longitude'];
-            $shipping = $this->shippingService->calculateRoute($deliveryLat, $deliveryLng);
-
-            if (! $shipping['success'] || ! $shipping['within_range']) {
-                throw ValidationException::withMessages([
-                    'delivery_address' => $shipping['message'] ?? 'Gagal menghitung jarak dan ongkos kirim.',
-                ]);
-            }
-
-            $deliveryFee = $shipping['delivery_fee'];
-            $deliveryDistanceKm = $shipping['distance_km'];
-        }
+        $shipping = $this->quoteService->resolveShippingForCheckout($fulfillmentMethod, $validated);
 
         $uploadedImagePath = $request->hasFile('uploaded_image') && $cake->allow_image_upload
             ? $this->imageUploadService->storeAsWebp($request->file('uploaded_image'), 'orders')
             : null;
 
-        /** @var array{order: Order, payment: Payment} $created */
-        $created = DB::transaction(function () use (
-            $request,
-            $validated,
+        $created = $this->lifecycleService->place(
+            $request->user(),
             $cake,
-            $requiredDate,
-            $paymentMethod,
-            $fulfillmentMethod,
+            $validated,
             $uploadedImagePath,
-            $deliveryFee,
-            $deliveryDistanceKm,
-            $deliveryLat,
-            $deliveryLng,
-        ): array {
-            $this->capacityService->reserve($requiredDate);
-
-            $pricing = $this->pricingService->calculate(
-                $cake,
-                isset($validated['size_id']) ? (int) $validated['size_id'] : null,
-                isset($validated['flavor_id']) ? (int) $validated['flavor_id'] : null,
-                isset($validated['filling_id']) ? (int) $validated['filling_id'] : null,
-                $paymentMethod,
-                $deliveryFee,
-            );
-
-            $initialOrderStatus = $paymentMethod === PaymentMethod::Midtrans
-                ? OrderStatus::AwaitingPayment
-                : OrderStatus::Pending;
-
-            $initialPaymentStatus = $paymentMethod === PaymentMethod::Midtrans
-                ? PaymentStatus::Pending
-                : PaymentStatus::Unpaid;
-
-            $order = Order::query()->create([
-                'order_number' => $this->generateOrderNumber(),
-                'user_id' => $request->user()->id,
-                'cake_id' => $cake->id,
-                'size_id' => $validated['size_id'] ?? null,
-                'flavor_id' => $validated['flavor_id'] ?? null,
-                'filling_id' => $validated['filling_id'] ?? null,
-                'order_date' => $this->capacityService->today()->toDateString(),
-                'required_date' => $requiredDate->toDateString(),
-                'recipient_name' => $validated['recipient_name'],
-                'recipient_age' => isset($validated['recipient_age']) ? (int) $validated['recipient_age'] : null,
-                'cake_message' => filled($validated['cake_message'] ?? null) ? $validated['cake_message'] : null,
-                'special_notes' => $validated['special_notes'] ?? null,
-                'uploaded_image' => $uploadedImagePath,
-                'fulfillment_method' => $fulfillmentMethod->value,
-                'delivery_address' => $fulfillmentMethod === FulfillmentMethod::Delivery
-                    ? ($validated['delivery_address'] ?? null)
-                    : null,
-                'delivery_latitude' => $deliveryLat,
-                'delivery_longitude' => $deliveryLng,
-                'delivery_distance_km' => $deliveryDistanceKm,
-                'delivery_date' => $requiredDate->toDateString(),
-                'delivery_time' => $validated['delivery_time'],
-                'payment_method' => $paymentMethod->value,
-                'base_price_snapshot' => $pricing['base_price'],
-                'size_price_snapshot' => $pricing['size_price'],
-                'flavor_price_snapshot' => $pricing['flavor_price'],
-                'filling_price_snapshot' => $pricing['filling_price'],
-                'delivery_fee' => $pricing['delivery_fee'],
-                'payment_fee' => $pricing['payment_fee'],
-                'total_price' => $pricing['total_price'],
-                'payment_status' => $initialPaymentStatus->value,
-                'order_status' => $initialOrderStatus->value,
-            ]);
-
-            $payment = Payment::query()->create([
-                'order_id' => $order->id,
-                'provider' => $paymentMethod->value,
-                'gross_amount' => $pricing['total_price'],
-                'fee_amount' => $pricing['payment_fee'],
-                'status' => 'pending',
-            ]);
-
-            OrderStatusHistory::query()->create([
-                'order_id' => $order->id,
-                'changed_by_user_id' => $request->user()->id,
-                'from_status' => null,
-                'to_status' => $initialOrderStatus->value,
-                'notes' => 'Pesanan dibuat oleh pelanggan.',
-            ]);
-
-            return [
-                'order' => $order,
-                'payment' => $payment,
-            ];
-        });
-
-        if ($paymentMethod === PaymentMethod::Midtrans) {
-            $this->midtransService->createSnapTransaction($created['order'], $created['payment']);
-        }
-
-        try {
-            OrderCreated::dispatch($created['order']);
-        } catch (\Throwable $exception) {
-            report($exception);
-        }
+            $shipping,
+        );
 
         return to_route('orders.show', $created['order'])
             ->with('success', 'Pesanan berhasil dibuat! Silakan periksa detail pesanan dan pembayaran Anda.');
@@ -364,7 +184,7 @@ class OrderController extends Controller
         abort_unless($order->user_id === $request->user()->id, 403);
 
         if ($order->payment_method === PaymentMethod::Midtrans && $order->payment_status !== PaymentStatus::Paid) {
-            $this->midtransService->syncStatus($order);
+            $this->lifecycleService->syncMidtransStatus($order);
             $order->refresh();
         }
 
@@ -435,17 +255,12 @@ class OrderController extends Controller
     {
         abort_unless($order->user_id === $request->user()->id, 403);
 
-        $status = $this->midtransService->syncStatus($order);
+        $status = $this->lifecycleService->syncMidtransStatus($order);
 
         if ($status === 'settlement' || $status === 'capture') {
             return back()->with('success', 'Pembayaran berhasil diverifikasi! Pesanan Anda kini sedang diproses.');
         }
 
         return back()->with('info', 'Status pembayaran saat ini: '.$order->fresh()->payment_status->label());
-    }
-
-    private function generateOrderNumber(): string
-    {
-        return 'TBL-'.$this->capacityService->today()->format('Ymd').'-'.Str::upper(Str::random(6));
     }
 }

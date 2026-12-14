@@ -6,6 +6,7 @@ use App\Enums\NotificationOutboxStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Events\OrderCreated;
 use App\Models\Cake;
 use App\Models\DailyCapacity;
 use App\Models\NotificationLog;
@@ -16,8 +17,7 @@ use App\Models\Payment;
 use App\Models\PickupDeliveryTimeSlot;
 use App\Models\StoreSetting;
 use App\Models\User;
-use App\Services\MidtransPaymentService;
-use App\Services\WhatsAppNotificationService;
+use App\Services\OrderLifecycleService;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -181,9 +181,8 @@ test('payment, status change, cancellation, and completion events send notificat
     $order = createSampleOrderForNotification($customer, $cake, OrderStatus::AwaitingPayment, PaymentStatus::Pending);
 
     // Idempotency check for OrderCreated
-    $service = app(WhatsAppNotificationService::class);
-    $service->dispatchOrderCreated($order);
-    $service->dispatchOrderCreated($order);
+    OrderCreated::dispatch($order);
+    OrderCreated::dispatch($order);
     expect(NotificationOutbox::query()->where('order_id', $order->id)->where('event_name', 'OrderCreated')->count())->toBe(2);
 
     // Admin phone fell back to store_settings
@@ -194,8 +193,8 @@ test('payment, status change, cancellation, and completion events send notificat
             ->value('recipient_phone')
     )->toBe('6281355556666');
 
-    // PaymentSucceeded via Midtrans service (does not duplicate OrderStatusChanged)
-    app(MidtransPaymentService::class)->applyTransactionStatus($order, [
+    // PaymentSucceeded via OrderLifecycleService (does not duplicate OrderStatusChanged)
+    app(OrderLifecycleService::class)->applyPaymentOutcome($order, [
         'transaction_status' => 'settlement',
         'fraud_status' => 'accept',
         'transaction_id' => 'mid-1',
@@ -226,7 +225,7 @@ test('payment, status change, cancellation, and completion events send notificat
 
     // PaymentFailed via Midtrans expire (does not duplicate OrderCancelled)
     $order2 = createSampleOrderForNotification($customer, $cake, OrderStatus::AwaitingPayment, PaymentStatus::Pending);
-    app(MidtransPaymentService::class)->applyTransactionStatus($order2, [
+    app(OrderLifecycleService::class)->applyPaymentOutcome($order2, [
         'transaction_status' => 'expire',
         'transaction_id' => 'mid-2',
     ]);
@@ -262,7 +261,7 @@ test('missing admin whatsapp number skips admin notification and records reason 
     $cake = Cake::factory()->create();
     $order = createSampleOrderForNotification($customer, $cake);
 
-    app(WhatsAppNotificationService::class)->dispatchOrderCreated($order);
+    OrderCreated::dispatch($order);
 
     $skippedLog = NotificationLog::query()
         ->where('order_id', $order->id)
