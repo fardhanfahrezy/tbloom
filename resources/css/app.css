@@ -73,6 +73,8 @@
     --color-dusty-rosewood: var(--dusty-rosewood);
     --color-blush-petal: var(--blush-petal);
     --color-sage-mist: var(--sage-mist);
+    --color-deep-sage: var(--deep-sage);
+    --color-cocoa-plum: var(--cocoa-plum);
     --color-cocoa-espresso: var(--cocoa-espresso);
 
     --color-coffee-bean: var(--coffee-bean);
@@ -133,6 +135,8 @@
     --dusty-rosewood: #8c4a55;
     --blush-petal: #f5e2e4;
     --sage-mist: #e4ede6;
+    --deep-sage: #2e4738;
+    --cocoa-plum: #4a2c31;
     --cocoa-espresso: #332022;
 
     --coffee-bean: #332022;
@@ -190,6 +194,8 @@
     --dusty-rosewood: #8c4a55;
     --blush-petal: #f5e2e4;
     --sage-mist: #e4ede6;
+    --deep-sage: #2e4738;
+    --cocoa-plum: #4a2c31;
     --cocoa-espresso: #332022;
 
     --coffee-bean: #1f1517;

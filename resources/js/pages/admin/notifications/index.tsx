@@ -304,7 +304,7 @@ export default function AdminNotificationsIndex({
                             className={cn(
                                 'px-3 py-1 text-xs font-medium',
                                 setting.is_enabled && hasTokenConfigured
-                                    ? 'text-deep-sage border-transparent bg-sage-mist'
+                                    ? 'border-transparent bg-sage-mist text-deep-sage'
                                     : setting.is_enabled
                                       ? 'border-transparent bg-destructive/15 text-destructive'
                                       : 'border-border bg-muted/60 text-muted-foreground',
@@ -350,7 +350,7 @@ export default function AdminNotificationsIndex({
                             <span>Terkirim</span>
                             <CheckCircle2
                                 aria-hidden="true"
-                                className="text-deep-sage size-4"
+                                className="size-4 text-emerald-700 dark:text-sage-mist"
                             />
                         </div>
                         <p className="type-numeral mt-2 text-2xl font-bold text-foreground">
@@ -988,7 +988,7 @@ export default function AdminNotificationsIndex({
                                 variant="outline"
                                 className={
                                     settingsForm.data.is_enabled
-                                        ? 'text-deep-sage border-transparent bg-sage-mist'
+                                        ? 'border-transparent bg-sage-mist text-deep-sage'
                                         : 'border-border bg-muted/60 text-muted-foreground'
                                 }
                             >
