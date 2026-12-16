@@ -22,7 +22,7 @@ class AdminDashboardController extends Controller
         $today = $nowJakarta->toDateString();
         $tomorrow = $nowJakarta->copy()->addDay()->toDateString();
 
-        $defaultCapacity = (int) StoreSetting::getValue('default_daily_capacity', '5');
+        $defaultCapacity = StoreSetting::defaultDailyCapacity();
         $todayCapacity = DailyCapacity::query()->whereDate('production_date', $today)->first();
 
         $actionableStatuses = [

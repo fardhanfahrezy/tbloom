@@ -48,8 +48,8 @@ return [
                 'url' => env('SUPABASE_STORAGE_PUBLIC_URL', env('AWS_URL')),
                 'endpoint' => env('SUPABASE_STORAGE_ENDPOINT', env('AWS_ENDPOINT')),
                 'use_path_style_endpoint' => true,
-                'throw' => false,
-                'report' => false,
+                'throw' => true,
+                'report' => true,
             ]
             : [
                 'driver' => 'local',

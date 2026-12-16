@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\CakeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -69,6 +70,24 @@ class Cake extends Model
 
             return Storage::disk('public')->url($this->image);
         });
+    }
+
+    /**
+     * @param  Builder<Cake>  $query
+     * @return Builder<Cake>
+     */
+    public function scopeFilterCatalog(Builder $query, string $search, string $categorySlug): Builder
+    {
+        return $query
+            ->when($categorySlug !== '', function (Builder $builder) use ($categorySlug): void {
+                $builder->whereHas('category', fn ($q) => $q->where('slug', $categorySlug));
+            })
+            ->when($search !== '', function (Builder $builder) use ($search): void {
+                $builder->where(function (Builder $q) use ($search): void {
+                    $q->where('name', 'ilike', "%{$search}%")
+                        ->orWhere('description', 'ilike', "%{$search}%");
+                });
+            });
     }
 
     /**

@@ -13,6 +13,10 @@ use App\Models\Order;
 use App\Models\Size;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Services\ImageUploadService;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('non-admin users cannot access admin catalog or capacity routes', function () {
@@ -222,4 +226,21 @@ test('admin dashboard renders actionable orders and today-tomorrow schedule', fu
             ->where('upcomingSchedule.1.order_number', 'TBL-TEST-002')
             ->where('upcomingSchedule.1.schedule_day', 'tomorrow')
         );
+});
+
+it('throws instead of returning a broken path when public storage upload fails', function (): void {
+    $file = UploadedFile::fake()->image('cake.png', 200, 200);
+
+    $diskMock = Mockery::mock(Filesystem::class);
+    $diskMock->shouldReceive('put')->andReturn(false);
+    $diskMock->shouldReceive('putFileAs')->andReturn(false);
+
+    Storage::shouldReceive('disk')
+        ->with('public')
+        ->andReturn($diskMock);
+
+    $service = new ImageUploadService;
+
+    expect(fn (): string => $service->storeAsWebp($file, 'cakes'))
+        ->toThrow(RuntimeException::class);
 });

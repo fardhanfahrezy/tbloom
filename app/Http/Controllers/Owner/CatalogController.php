@@ -28,17 +28,9 @@ class CatalogController extends Controller
             ->withSum([
                 'orders as paid_revenue' => fn ($query) => $query->where('payment_status', PaymentStatus::Paid->value),
             ], 'total_price')
-            ->when($selectedCategory !== '', function ($query) use ($selectedCategory): void {
-                $query->whereHas('category', fn ($q) => $q->where('slug', $selectedCategory));
-            })
+            ->filterCatalog($search, $selectedCategory)
             ->when($statusFilter === 'active', fn ($query) => $query->where('is_active', true))
             ->when($statusFilter === 'inactive', fn ($query) => $query->where('is_active', false))
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($q) use ($search): void {
-                    $q->where('name', 'ilike', "%{$search}%")
-                        ->orWhere('description', 'ilike', "%{$search}%");
-                });
-            })
             ->latest('id')
             ->get()
             ->map(fn (Cake $cake): array => [

@@ -35,15 +35,7 @@ class CakeController extends Controller
 
         $cakes = Cake::query()
             ->with('category:id,name,slug')
-            ->when($selectedCategory !== '', function ($query) use ($selectedCategory): void {
-                $query->whereHas('category', fn ($q) => $q->where('slug', $selectedCategory));
-            })
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($q) use ($search): void {
-                    $q->where('name', 'ilike', "%{$search}%")
-                        ->orWhere('description', 'ilike', "%{$search}%");
-                });
-            })
+            ->filterCatalog($search, $selectedCategory)
             ->latest('id')
             ->get()
             ->map(fn (Cake $cake): array => [
@@ -193,32 +185,41 @@ class CakeController extends Controller
     public function update(SaveCakeRequest $request, Cake $cake): RedirectResponse
     {
         $validated = $request->validated();
+        $oldImage = $cake->image;
+        $newImagePath = $request->hasFile('image')
+            ? $this->imageUploadService->storeAsWebp($request->file('image'), 'cakes')
+            : null;
 
-        DB::transaction(function () use ($request, $cake, $validated): void {
-            $imagePath = $cake->image;
+        try {
+            DB::transaction(function () use ($cake, $validated, $newImagePath, $oldImage): void {
+                $cake->update([
+                    'category_id' => $validated['category_id'],
+                    'name' => $validated['name'],
+                    'slug' => $this->uniqueSlug($validated['name'], $cake->id),
+                    'description' => $validated['description'] ?? null,
+                    'image' => $newImagePath ?? $oldImage,
+                    'base_price' => $validated['base_price'],
+                    'allow_image_upload' => $validated['allow_image_upload'],
+                    'production_days' => $validated['production_days'],
+                    'minimum_order_days' => $validated['minimum_order_days'],
+                    'is_active' => $validated['is_active'],
+                ]);
 
-            if ($request->hasFile('image')) {
-                if ($cake->image) {
-                    Storage::disk('public')->delete($cake->image);
+                $this->syncOptions($cake, $validated);
+
+                if ($newImagePath !== null && $oldImage) {
+                    DB::afterCommit(static function () use ($oldImage): void {
+                        Storage::disk('public')->delete($oldImage);
+                    });
                 }
-                $imagePath = $this->imageUploadService->storeAsWebp($request->file('image'), 'cakes');
+            });
+        } catch (\Throwable $exception) {
+            if ($newImagePath !== null) {
+                Storage::disk('public')->delete($newImagePath);
             }
 
-            $cake->update([
-                'category_id' => $validated['category_id'],
-                'name' => $validated['name'],
-                'slug' => $this->uniqueSlug($validated['name'], $cake->id),
-                'description' => $validated['description'] ?? null,
-                'image' => $imagePath,
-                'base_price' => $validated['base_price'],
-                'allow_image_upload' => $validated['allow_image_upload'],
-                'production_days' => $validated['production_days'],
-                'minimum_order_days' => $validated['minimum_order_days'],
-                'is_active' => $validated['is_active'],
-            ]);
-
-            $this->syncOptions($cake, $validated);
-        });
+            throw $exception;
+        }
 
         return to_route('admin.cakes.index')->with('success', 'Data kue berhasil diperbarui.');
     }

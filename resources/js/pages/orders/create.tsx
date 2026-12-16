@@ -44,7 +44,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn, formatRupiah } from '@/lib/utils';
 import cakesRoutes from '@/routes/cakes';
 import orders from '@/routes/orders';
-import ordersShipping from '@/routes/orders/shipping';
+import {
+    type AddressCandidate,
+    reverseShippingAddress,
+    searchShippingAddresses,
+} from '@/lib/shipping-lookup';
 
 type OptionItem = {
     id: number;
@@ -99,12 +103,6 @@ type Props = {
         name: string;
         phone: string | null;
     };
-};
-
-type AddressCandidate = {
-    display_name: string;
-    latitude: number;
-    longitude: number;
 };
 
 type ShippingPreview = {
@@ -371,26 +369,10 @@ export default function OrderCreate({
         setAddressSearchError(null);
 
         try {
-            const url = new URL(
-                ordersShipping.search().url,
-                window.location.origin,
-            );
-            url.searchParams.set('q', trimmed);
+            const results = await searchShippingAddresses(trimmed);
+            setAddressSuggestions(results);
 
-            const res = await fetch(url.toString(), {
-                headers: { Accept: 'application/json' },
-            });
-
-            if (!res.ok) {
-                throw new Error('Search failed');
-            }
-
-            const data = (await res.json()) as {
-                results: AddressCandidate[];
-            };
-            setAddressSuggestions(data.results);
-
-            if (data.results.length === 0) {
+            if (results.length === 0) {
                 setAddressSearchError(
                     'Alamat tidak ditemukan. Coba tambah nama kecamatan/kota atau geser pin di peta.',
                 );
@@ -426,22 +408,9 @@ export default function OrderCreate({
         }));
 
         try {
-            const url = new URL(
-                ordersShipping.reverse().url,
-                window.location.origin,
-            );
-            url.searchParams.set('latitude', String(latitude));
-            url.searchParams.set('longitude', String(longitude));
-
-            const res = await fetch(url.toString(), {
-                headers: { Accept: 'application/json' },
-            });
-
-            if (res.ok) {
-                const data = (await res.json()) as { address: string | null };
-                if (data.address) {
-                    form.setData('delivery_address', data.address);
-                }
+            const address = await reverseShippingAddress(latitude, longitude);
+            if (address) {
+                form.setData('delivery_address', address);
             }
         } catch {
             // Keep manual address input if reverse geocode fails.

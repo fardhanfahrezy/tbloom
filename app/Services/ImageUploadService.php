@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Format;
 use Intervention\Image\Laravel\Facades\Image;
+use RuntimeException;
 
 class ImageUploadService
 {
@@ -25,8 +26,11 @@ class ImageUploadService
                 ->encodeUsingFormat(Format::WEBP, quality: $quality);
 
             $path = $directory.'/'.Str::ulid()->toBase32().'.webp';
+            $stored = Storage::disk('public')->put($path, (string) $encoded);
 
-            Storage::disk('public')->put($path, (string) $encoded);
+            if (! $stored) {
+                throw new RuntimeException('Gagal menyimpan gambar WebP ke penyimpanan.');
+            }
 
             return $path;
         } catch (\Throwable $exception) {
@@ -36,7 +40,13 @@ class ImageUploadService
                 'message' => $exception->getMessage(),
             ]);
 
-            return (string) $file->store($directory, 'public');
+            $storedPath = $file->store($directory, 'public');
+
+            if (! is_string($storedPath) || $storedPath === '') {
+                throw new RuntimeException('Gagal mengunggah file gambar ke penyimpanan.', 0, $exception);
+            }
+
+            return $storedPath;
         }
     }
 }

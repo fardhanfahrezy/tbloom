@@ -160,23 +160,33 @@ class OrderLifecycleService
         $previousStatus = $order->order_status;
         $previousPaymentStatus = $order->payment_status;
 
-        DB::transaction(function () use ($order, $actor, $newStatus, $markPaid, $notes, $previousStatus): void {
-            $order->order_status = $newStatus;
+        DB::transaction(function () use ($order, $actor, $newStatus, $markPaid, $notes, &$previousStatus, &$previousPaymentStatus): void {
+            /** @var Order $lockedOrder */
+            $lockedOrder = Order::query()
+                ->with('payment')
+                ->whereKey($order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $previousStatus = $lockedOrder->order_status;
+            $previousPaymentStatus = $lockedOrder->payment_status;
+
+            $lockedOrder->order_status = $newStatus;
 
             if ($markPaid) {
-                $order->payment_status = PaymentStatus::Paid;
-                $order->payment?->update([
+                $lockedOrder->payment_status = PaymentStatus::Paid;
+                $lockedOrder->payment?->update([
                     'status' => 'settlement',
                     'paid_at' => now(),
                 ]);
-            } elseif ($newStatus === OrderStatus::Rejected && $order->payment_status !== PaymentStatus::Paid) {
-                $order->payment_status = PaymentStatus::Failed;
+            } elseif ($newStatus === OrderStatus::Rejected && $lockedOrder->payment_status !== PaymentStatus::Paid) {
+                $lockedOrder->payment_status = PaymentStatus::Failed;
             }
 
-            $order->save();
+            $lockedOrder->save();
 
             OrderStatusHistory::query()->create([
-                'order_id' => $order->id,
+                'order_id' => $lockedOrder->id,
                 'changed_by_user_id' => $actor->id,
                 'from_status' => $previousStatus->value,
                 'to_status' => $newStatus->value,

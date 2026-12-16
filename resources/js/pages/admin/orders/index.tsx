@@ -24,7 +24,10 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { formatRupiah } from '@/lib/utils';
 import admin from '@/routes/admin';
-import ordersShipping from '@/routes/orders/shipping';
+import {
+    reverseShippingAddress,
+    searchShippingAddresses,
+} from '@/lib/shipping-lookup';
 
 type OrderRow = {
     id: number;
@@ -278,24 +281,10 @@ export default function AdminOrdersIndex({
 
         setSearchingStore(true);
         try {
-            const url = new URL(
-                ordersShipping.search().url,
-                window.location.origin,
-            );
-            url.searchParams.set('q', trimmed);
-            const res = await fetch(url.toString(), {
-                headers: { Accept: 'application/json' },
-            });
-            if (res.ok) {
-                const data = (await res.json()) as {
-                    results: {
-                        display_name: string;
-                        latitude: number;
-                        longitude: number;
-                    }[];
-                };
-                setStoreCandidates(data.results);
-            }
+            const results = await searchShippingAddresses(trimmed);
+            setStoreCandidates(results);
+        } catch {
+            // Keep existing candidates if lookup fails.
         } finally {
             setSearchingStore(false);
         }
@@ -309,20 +298,9 @@ export default function AdminOrdersIndex({
         }));
 
         try {
-            const url = new URL(
-                ordersShipping.reverse().url,
-                window.location.origin,
-            );
-            url.searchParams.set('latitude', String(latitude));
-            url.searchParams.set('longitude', String(longitude));
-            const res = await fetch(url.toString(), {
-                headers: { Accept: 'application/json' },
-            });
-            if (res.ok) {
-                const data = (await res.json()) as { address: string | null };
-                if (data.address) {
-                    shippingForm.setData('store_address', data.address);
-                }
+            const address = await reverseShippingAddress(latitude, longitude);
+            if (address) {
+                shippingForm.setData('store_address', address);
             }
         } catch {
             // Keep existing store_address if reverse geocode fails.

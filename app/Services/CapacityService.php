@@ -42,7 +42,7 @@ class CapacityService
 
     public function defaultMaxCapacity(): int
     {
-        return max(1, (int) StoreSetting::getValue('default_daily_capacity', '5'));
+        return StoreSetting::defaultDailyCapacity();
     }
 
     /**
