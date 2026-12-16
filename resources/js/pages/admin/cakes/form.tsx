@@ -11,12 +11,13 @@ import admin from '@/routes/admin';
 type MasterOption = {
     id: number;
     name: string;
+    default_price?: number;
     is_active: boolean;
 };
 
 type SelectedOption = {
     id: number;
-    additional_price: number;
+    additional_price: number | null;
 };
 
 type CakeData = {
@@ -43,6 +44,9 @@ type Props = {
     availableFillings: MasterOption[];
 };
 
+const formatRupiah = (amount: number): string =>
+    `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
+
 function OptionPivotChecklist({
     title,
     available,
@@ -56,17 +60,20 @@ function OptionPivotChecklist({
 }) {
     const toggleOption = (id: number, checked: boolean) => {
         if (checked) {
-            onChange([...selected, { id, additional_price: 0 }]);
+            onChange([...selected, { id, additional_price: null }]);
         } else {
             onChange(selected.filter((item) => item.id !== id));
         }
     };
 
-    const updatePrice = (id: number, price: number) => {
+    const updatePrice = (id: number, rawValue: string) => {
+        const nextPrice =
+            rawValue.trim() === '' ? null : Math.max(0, Number(rawValue) || 0);
+
         onChange(
             selected.map((item) =>
                 item.id === id
-                    ? { ...item, additional_price: Math.max(0, price || 0) }
+                    ? { ...item, additional_price: nextPrice }
                     : item,
             ),
         );
@@ -74,7 +81,12 @@ function OptionPivotChecklist({
 
     return (
         <div className="space-y-3 rounded-lg bg-muted/40 p-4">
-            <h3 className="text-sm font-semibold">{title}</h3>
+            <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">{title}</h3>
+                <span className="text-[11px] text-muted-foreground">
+                    Kosong = ikut harga Opsi Kue
+                </span>
+            </div>
             {available.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                     Belum ada data {title.toLowerCase()}. Tambahkan di menu Opsi
@@ -87,6 +99,10 @@ function OptionPivotChecklist({
                             (item) => item.id === option.id,
                         );
                         const isChecked = Boolean(current);
+                        const defaultPrice = option.default_price ?? 0;
+                        const isOverridden =
+                            current !== undefined &&
+                            current.additional_price !== null;
 
                         return (
                             <div
@@ -104,6 +120,9 @@ function OptionPivotChecklist({
                                         }
                                     />
                                     <span>{option.name}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                        (+{formatRupiah(defaultPrice)})
+                                    </span>
                                 </label>
 
                                 {isChecked && (
@@ -115,17 +134,31 @@ function OptionPivotChecklist({
                                             type="number"
                                             min={0}
                                             step={1000}
+                                            placeholder={String(defaultPrice)}
                                             value={
-                                                current?.additional_price ?? 0
+                                                current?.additional_price ?? ''
                                             }
                                             onChange={(e) =>
                                                 updatePrice(
                                                     option.id,
-                                                    Number(e.target.value),
+                                                    e.target.value,
                                                 )
                                             }
                                             className="h-8 w-28 text-right text-sm tabular-nums"
                                         />
+                                        {isOverridden && (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    updatePrice(option.id, '')
+                                                }
+                                                className="h-8 px-2 text-xs text-muted-foreground"
+                                            >
+                                                Default
+                                            </Button>
+                                        )}
                                     </div>
                                 )}
                             </div>

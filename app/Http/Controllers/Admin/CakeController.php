@@ -95,19 +95,19 @@ class CakeController extends Controller
                     'id' => $s->id,
                     'name' => $s->name,
                     'is_active' => (bool) $s->is_active,
-                    'additional_price' => (int) ($s->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($s),
                 ])->values(),
                 'flavors' => $cake->flavors->map(fn ($f): array => [
                     'id' => $f->id,
                     'name' => $f->name,
                     'is_active' => (bool) $f->is_active,
-                    'additional_price' => (int) ($f->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($f),
                 ])->values(),
                 'fillings' => $cake->fillings->map(fn ($fl): array => [
                     'id' => $fl->id,
                     'name' => $fl->name,
                     'is_active' => (bool) $fl->is_active,
-                    'additional_price' => (int) ($fl->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($fl),
                 ])->values(),
             ],
         ]);
@@ -167,15 +167,15 @@ class CakeController extends Controller
                 'is_active' => $cake->is_active,
                 'sizes' => $cake->sizes->map(fn ($s): array => [
                     'id' => $s->id,
-                    'additional_price' => (int) ($s->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionOverridePrice($s),
                 ])->values(),
                 'flavors' => $cake->flavors->map(fn ($f): array => [
                     'id' => $f->id,
-                    'additional_price' => (int) ($f->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionOverridePrice($f),
                 ])->values(),
                 'fillings' => $cake->fillings->map(fn ($fl): array => [
                     'id' => $fl->id,
-                    'additional_price' => (int) ($fl->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionOverridePrice($fl),
                 ])->values(),
             ],
             ...$this->optionProps(),
@@ -246,9 +246,9 @@ class CakeController extends Controller
     {
         return [
             'categories' => Category::query()->orderBy('name')->get(['id', 'name', 'is_active']),
-            'availableSizes' => Size::query()->orderBy('name')->get(['id', 'name', 'is_active']),
-            'availableFlavors' => Flavor::query()->orderBy('name')->get(['id', 'name', 'is_active']),
-            'availableFillings' => Filling::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'availableSizes' => Size::query()->orderBy('name')->get(['id', 'name', 'default_price', 'is_active']),
+            'availableFlavors' => Flavor::query()->orderBy('name')->get(['id', 'name', 'default_price', 'is_active']),
+            'availableFillings' => Filling::query()->orderBy('name')->get(['id', 'name', 'default_price', 'is_active']),
         ];
     }
 
@@ -263,14 +263,16 @@ class CakeController extends Controller
     }
 
     /**
-     * @param  array<int, array{id: int, additional_price: int}>  $items
-     * @return array<int, array{additional_price: int}>
+     * @param  array<int, array{id: int, additional_price?: int|null}>  $items
+     * @return array<int, array{additional_price: int|null}>
      */
     private function formatPivot(array $items): array
     {
         return collect($items)
             ->mapWithKeys(fn (array $item): array => [
-                (int) $item['id'] => ['additional_price' => (int) $item['additional_price']],
+                (int) $item['id'] => [
+                    'additional_price' => isset($item['additional_price']) ? (int) $item['additional_price'] : null,
+                ],
             ])
             ->all();
     }

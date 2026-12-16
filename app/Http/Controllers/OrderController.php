@@ -102,17 +102,17 @@ class OrderController extends Controller
                 'sizes' => $cake->sizes->map(fn ($s): array => [
                     'id' => $s->id,
                     'name' => $s->name,
-                    'additional_price' => (int) ($s->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($s),
                 ])->values(),
                 'flavors' => $cake->flavors->map(fn ($f): array => [
                     'id' => $f->id,
                     'name' => $f->name,
-                    'additional_price' => (int) ($f->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($f),
                 ])->values(),
                 'fillings' => $cake->fillings->map(fn ($fl): array => [
                     'id' => $fl->id,
                     'name' => $fl->name,
-                    'additional_price' => (int) ($fl->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($fl),
                 ])->values(),
             ],
             'initialSelection' => [

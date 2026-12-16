@@ -119,17 +119,17 @@ class CatalogController extends Controller
                 'sizes' => $cake->sizes->map(fn ($size): array => [
                     'id' => $size->id,
                     'name' => $size->name,
-                    'additional_price' => (int) ($size->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($size),
                 ])->values(),
                 'flavors' => $cake->flavors->map(fn ($flavor): array => [
                     'id' => $flavor->id,
                     'name' => $flavor->name,
-                    'additional_price' => (int) ($flavor->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($flavor),
                 ])->values(),
                 'fillings' => $cake->fillings->map(fn ($filling): array => [
                     'id' => $filling->id,
                     'name' => $filling->name,
-                    'additional_price' => (int) ($filling->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($filling),
                 ])->values(),
             ],
             'earliestDateLabel' => $this->capacityService->earliestValidDate($cake)->format('d M Y'),

@@ -28,13 +28,13 @@ class SaveCakeRequest extends FormRequest
             'is_active' => ['required', 'boolean'],
             'sizes' => ['nullable', 'array'],
             'sizes.*.id' => ['required', 'integer', 'exists:sizes,id'],
-            'sizes.*.additional_price' => ['required', 'integer', 'min:0'],
+            'sizes.*.additional_price' => ['nullable', 'integer', 'min:0'],
             'flavors' => ['nullable', 'array'],
             'flavors.*.id' => ['required', 'integer', 'exists:flavors,id'],
-            'flavors.*.additional_price' => ['required', 'integer', 'min:0'],
+            'flavors.*.additional_price' => ['nullable', 'integer', 'min:0'],
             'fillings' => ['nullable', 'array'],
             'fillings.*.id' => ['required', 'integer', 'exists:fillings,id'],
-            'fillings.*.additional_price' => ['required', 'integer', 'min:0'],
+            'fillings.*.additional_price' => ['nullable', 'integer', 'min:0'],
         ];
     }
 

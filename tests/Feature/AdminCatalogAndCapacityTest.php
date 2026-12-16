@@ -244,3 +244,51 @@ it('throws instead of returning a broken path when public storage upload fails',
     expect(fn (): string => $service->storeAsWebp($file, 'cakes'))
         ->toThrow(RuntimeException::class);
 });
+
+it('uses master option default_price when cake option additional_price is null and allows per-cake override', function (): void {
+    $admin = User::factory()->admin()->create();
+    $category = Category::factory()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.options.store', ['type' => 'sizes']), [
+            'name' => 'Jumbo 24cm',
+            'default_price' => 75000,
+        ])
+        ->assertRedirect();
+
+    $size = Size::query()->where('name', 'Jumbo 24cm')->firstOrFail();
+    expect($size->default_price)->toBe(75000);
+
+    $this->actingAs($admin)
+        ->post(route('admin.cakes.store'), [
+            'category_id' => $category->id,
+            'name' => 'Default Price Cake',
+            'base_price' => 100000,
+            'allow_image_upload' => false,
+            'production_days' => 2,
+            'minimum_order_days' => 2,
+            'is_active' => true,
+            'sizes' => [['id' => $size->id, 'additional_price' => null]],
+        ])
+        ->assertRedirect();
+
+    $cake = Cake::query()->where('name', 'Default Price Cake')->firstOrFail();
+
+    expect($cake->sizes()->first()?->pivot->additional_price)->toBeNull();
+    expect(Cake::resolveOptionPrice($cake->sizes()->first()))->toBe(75000);
+
+    // Updating master default_price automatically updates cakes using null pivot
+    $this->actingAs($admin)
+        ->patch(route('admin.options.update', ['type' => 'sizes', 'id' => $size->id]), [
+            'name' => 'Jumbo 24cm',
+            'default_price' => 85000,
+            'is_active' => true,
+        ])
+        ->assertRedirect();
+
+    expect(Cake::resolveOptionPrice($cake->fresh()->sizes()->first()))->toBe(85000);
+
+    // Per-cake override takes precedence over master default_price
+    $cake->sizes()->updateExistingPivot($size->id, ['additional_price' => 95000]);
+    expect(Cake::resolveOptionPrice($cake->fresh()->sizes()->first()))->toBe(95000);
+});

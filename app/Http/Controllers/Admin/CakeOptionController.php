@@ -29,6 +29,7 @@ class CakeOptionController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'default_price' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
         ], [
             'name.required' => 'Nama opsi wajib diisi.',
@@ -36,6 +37,7 @@ class CakeOptionController extends Controller
 
         $modelClass::query()->create([
             'name' => $validated['name'],
+            'default_price' => (int) ($validated['default_price'] ?? 0),
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
@@ -48,6 +50,7 @@ class CakeOptionController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'default_price' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['required', 'boolean'],
         ], [
             'name.required' => 'Nama opsi wajib diisi.',

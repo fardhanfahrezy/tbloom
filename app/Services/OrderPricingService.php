@@ -37,13 +37,13 @@ class OrderPricingService
         int $deliveryFee = 0,
     ): array {
         $sizePrice = $sizeId !== null
-            ? $this->resolveOptionPrice($this->findOptionPivotPrice($cake, 'sizes', $sizeId))
+            ? Cake::resolveOptionPrice($this->findOption($cake, 'sizes', $sizeId))
             : 0;
         $flavorPrice = $flavorId !== null
-            ? $this->resolveOptionPrice($this->findOptionPivotPrice($cake, 'flavors', $flavorId))
+            ? Cake::resolveOptionPrice($this->findOption($cake, 'flavors', $flavorId))
             : 0;
         $fillingPrice = $fillingId !== null
-            ? $this->resolveOptionPrice($this->findOptionPivotPrice($cake, 'fillings', $fillingId))
+            ? Cake::resolveOptionPrice($this->findOption($cake, 'fillings', $fillingId))
             : 0;
 
         $basePrice = $cake->base_price;
@@ -77,26 +77,17 @@ class OrderPricingService
         return (int) round($config['value']);
     }
 
-    private function findOptionPivotPrice(Cake $cake, string $relation, int $optionId): mixed
+    private function findOption(Cake $cake, string $relation, int $optionId): mixed
     {
         if ($cake->relationLoaded($relation)) {
-            return $cake->getRelation($relation)->firstWhere('id', $optionId)?->pivot?->getAttribute('additional_price');
+            return $cake->getRelation($relation)->firstWhere('id', $optionId);
         }
 
         return match ($relation) {
-            'sizes' => $cake->sizes()->where('sizes.id', $optionId)->first()?->pivot?->getAttribute('additional_price'),
-            'flavors' => $cake->flavors()->where('flavors.id', $optionId)->first()?->pivot?->getAttribute('additional_price'),
-            'fillings' => $cake->fillings()->where('fillings.id', $optionId)->first()?->pivot?->getAttribute('additional_price'),
+            'sizes' => $cake->sizes()->where('sizes.id', $optionId)->first(),
+            'flavors' => $cake->flavors()->where('flavors.id', $optionId)->first(),
+            'fillings' => $cake->fillings()->where('fillings.id', $optionId)->first(),
             default => null,
         };
-    }
-
-    private function resolveOptionPrice(mixed $pivotPrice): int
-    {
-        if ($pivotPrice === null) {
-            return 0;
-        }
-
-        return max(0, (int) $pivotPrice);
     }
 }

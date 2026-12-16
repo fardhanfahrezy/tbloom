@@ -11,9 +11,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * @property int $id
  * @property string $name
+ * @property int $default_price
  * @property bool $is_active
  */
-#[Fillable(['name', 'is_active'])]
+#[Fillable(['name', 'default_price', 'is_active'])]
 class Flavor extends Model
 {
     /** @use HasFactory<FlavorFactory> */
@@ -25,6 +26,7 @@ class Flavor extends Model
     protected function casts(): array
     {
         return [
+            'default_price' => 'integer',
             'is_active' => 'boolean',
         ];
     }

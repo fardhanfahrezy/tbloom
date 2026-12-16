@@ -101,19 +101,19 @@ class CatalogController extends Controller
                     'id' => $s->id,
                     'name' => $s->name,
                     'is_active' => (bool) $s->is_active,
-                    'additional_price' => (int) ($s->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($s),
                 ])->values(),
                 'flavors' => $cake->flavors->map(fn ($f): array => [
                     'id' => $f->id,
                     'name' => $f->name,
                     'is_active' => (bool) $f->is_active,
-                    'additional_price' => (int) ($f->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($f),
                 ])->values(),
                 'fillings' => $cake->fillings->map(fn ($fl): array => [
                     'id' => $fl->id,
                     'name' => $fl->name,
                     'is_active' => (bool) $fl->is_active,
-                    'additional_price' => (int) ($fl->pivot?->getAttribute('additional_price') ?? 0),
+                    'additional_price' => Cake::resolveOptionPrice($fl),
                 ])->values(),
             ],
         ]);

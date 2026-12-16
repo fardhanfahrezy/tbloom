@@ -72,6 +72,26 @@ class Cake extends Model
         });
     }
 
+    public static function resolveOptionOverridePrice(Size|Flavor|Filling|null $option): ?int
+    {
+        if ($option === null || ! $option->relationLoaded('pivot')) {
+            return null;
+        }
+
+        $value = $option->getRelation('pivot')->getAttribute('additional_price');
+
+        return $value !== null ? max(0, (int) $value) : null;
+    }
+
+    public static function resolveOptionPrice(Size|Flavor|Filling|null $option): int
+    {
+        if ($option === null) {
+            return 0;
+        }
+
+        return self::resolveOptionOverridePrice($option) ?? max(0, (int) $option->default_price);
+    }
+
     /**
      * @param  Builder<Cake>  $query
      * @return Builder<Cake>
