@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -17,6 +18,7 @@ test('registration screen can be rendered', function () {
 
 test('new users can register as customer with normalized whatsapp number', function () {
     Http::fake();
+    Notification::fake();
     config(['services.fonnte.token' => 'test-fonnte-token']);
 
     $response = $this->post(route('register.store'), [
@@ -39,6 +41,7 @@ test('new users can register as customer with normalized whatsapp number', funct
     expect($user->is_active)->toBeTrue();
 
     Http::assertSentCount(1);
+    Notification::assertNothingSent();
 });
 
 test('registration rejects invalid whatsapp number format', function () {

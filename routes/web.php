@@ -38,7 +38,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('whatsapp.verification.phone');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth'])->group(function () {
     Route::get('/orders/shipping/search', [ShippingController::class, 'search'])
         ->middleware('throttle:30,1')
         ->name('orders.shipping.search');
@@ -47,7 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('orders.shipping.reverse');
 });
 
-Route::middleware(['auth', 'verified', 'phone.verified'])->group(function () {
+Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::get('dashboard', function (Request $request) {
         $user = $request->user();
 
@@ -63,7 +63,7 @@ Route::middleware(['auth', 'verified', 'phone.verified'])->group(function () {
     })->name('dashboard');
 });
 
-Route::middleware(['auth', 'verified', 'phone.verified', 'role:customer'])->group(function () {
+Route::middleware(['auth', 'phone.verified', 'role:customer'])->group(function () {
     Route::get('/cakes/{cake:slug}/order', [OrderController::class, 'create'])->name('cakes.order');
     Route::post('/orders/calculate-preview', [OrderController::class, 'preview'])
         ->middleware('throttle:60,1')
@@ -76,7 +76,7 @@ Route::middleware(['auth', 'verified', 'phone.verified', 'role:customer'])->grou
         ->name('orders.sync-payment');
 });
 
-Route::middleware(['auth', 'verified', 'role:admin'])
+Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -128,7 +128,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::post('notifications/outbox/{outbox}/retry', [AdminNotificationController::class, 'retry'])->name('notifications.retry');
     });
 
-Route::middleware(['auth', 'verified', 'role:owner'])
+Route::middleware(['auth', 'role:owner'])
     ->prefix('owner')
     ->name('owner.')
     ->group(function () {
