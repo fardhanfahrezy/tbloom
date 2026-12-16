@@ -13,6 +13,7 @@ export type CakeCardItem = {
     description: string | null;
     image_url: string | null;
     base_price: number;
+    starting_price?: number;
     production_days: number;
     minimum_order_days: number;
     allow_image_upload: boolean;
@@ -68,7 +69,9 @@ export function CakeCard({ cake }: { cake: CakeCardItem }) {
                             Mulai dari
                         </span>
                         <span className="type-numeral text-lg font-bold tracking-[-0.015em] text-primary">
-                            {formatRupiah(cake.base_price)}
+                            {formatRupiah(
+                                cake.starting_price ?? cake.base_price,
+                            )}
                         </span>
                     </div>
 

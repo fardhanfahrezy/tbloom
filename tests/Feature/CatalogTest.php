@@ -3,6 +3,8 @@
 use App\Models\Cake;
 use App\Models\Category;
 use App\Models\DailyVisitStat;
+use App\Models\Filling;
+use App\Models\Flavor;
 use App\Models\Size;
 use App\Models\StoreSetting;
 use App\Models\User;
@@ -147,4 +149,62 @@ test('daily visit stat is deduplicated per session and store setting cache inval
 
     StoreSetting::setValue('default_daily_capacity', '9');
     expect(StoreSetting::getValue('default_daily_capacity'))->toBe('9');
+});
+
+test('catalog starting_price sums base_price and cheapest attached size, flavor, and filling across all views', function () {
+    $category = Category::factory()->create(['is_active' => true]);
+    $cake = Cake::factory()->create([
+        'category_id' => $category->id,
+        'base_price' => 10000,
+        'is_active' => true,
+    ]);
+
+    $sizeSmall = Size::factory()->create(['default_price' => 30000, 'is_active' => true]);
+    $sizeLarge = Size::factory()->create(['default_price' => 60000, 'is_active' => true]);
+    $flavorDefault = Flavor::factory()->create(['default_price' => 15000, 'is_active' => true]);
+    $flavorOverride = Flavor::factory()->create(['default_price' => 25000, 'is_active' => true]);
+    $filling = Filling::factory()->create(['default_price' => 5000, 'is_active' => true]);
+
+    $cake->sizes()->attach([
+        $sizeSmall->id => ['additional_price' => null],
+        $sizeLarge->id => ['additional_price' => null],
+    ]);
+    $cake->flavors()->attach([
+        $flavorDefault->id => ['additional_price' => null],
+        $flavorOverride->id => ['additional_price' => 10000],
+    ]);
+    $cake->fillings()->attach([
+        $filling->id => ['additional_price' => null],
+    ]);
+
+    // 10000 (base) + 30000 (sizeSmall default) + 10000 (flavorOverride pivot) + 5000 (filling default) = 55000
+    $expectedStartingPrice = 55000;
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('featuredCakes.0.starting_price', $expectedStartingPrice)
+        );
+
+    $this->get(route('catalog.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cakes.0.starting_price', $expectedStartingPrice)
+        );
+
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin)
+        ->get(route('admin.cakes.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cakes.0.starting_price', $expectedStartingPrice)
+        );
+
+    $owner = User::factory()->owner()->create();
+    $this->actingAs($owner)
+        ->get(route('owner.catalog.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('cakes.0.starting_price', $expectedStartingPrice)
+        );
 });

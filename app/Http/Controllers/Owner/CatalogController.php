@@ -23,7 +23,12 @@ class CatalogController extends Controller
             ->get(['id', 'name', 'slug']);
 
         $cakes = Cake::query()
-            ->with('category:id,name,slug,is_active')
+            ->with([
+                'category:id,name,slug,is_active',
+                'sizes:id,default_price',
+                'flavors:id,default_price',
+                'fillings:id,default_price',
+            ])
             ->withCount('orders')
             ->withSum([
                 'orders as paid_revenue' => fn ($query) => $query->where('payment_status', PaymentStatus::Paid->value),
@@ -40,6 +45,7 @@ class CatalogController extends Controller
                 'description' => $cake->description,
                 'image_url' => $cake->image_url,
                 'base_price' => $cake->base_price,
+                'starting_price' => $cake->startingPrice(),
                 'production_days' => $cake->production_days,
                 'minimum_order_days' => $cake->minimum_order_days,
                 'allow_image_upload' => $cake->allow_image_upload,
@@ -86,6 +92,7 @@ class CatalogController extends Controller
                 'description' => $cake->description,
                 'image_url' => $cake->image_url,
                 'base_price' => $cake->base_price,
+                'starting_price' => $cake->startingPrice(),
                 'allow_image_upload' => $cake->allow_image_upload,
                 'production_days' => $cake->production_days,
                 'minimum_order_days' => $cake->minimum_order_days,

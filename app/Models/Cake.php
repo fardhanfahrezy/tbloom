@@ -92,6 +92,29 @@ class Cake extends Model
         return self::resolveOptionOverridePrice($option) ?? max(0, (int) $option->default_price);
     }
 
+    public function startingPrice(): int
+    {
+        return $this->base_price
+            + self::minimumOptionPrice($this->sizes)
+            + self::minimumOptionPrice($this->flavors)
+            + self::minimumOptionPrice($this->fillings);
+    }
+
+    /**
+     * @param  iterable<int, Size|Flavor|Filling>  $options
+     */
+    private static function minimumOptionPrice(iterable $options): int
+    {
+        $minimum = null;
+
+        foreach ($options as $option) {
+            $price = self::resolveOptionPrice($option);
+            $minimum = $minimum === null ? $price : min($minimum, $price);
+        }
+
+        return $minimum ?? 0;
+    }
+
     /**
      * @param  Builder<Cake>  $query
      * @return Builder<Cake>

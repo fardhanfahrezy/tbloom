@@ -17,6 +17,7 @@ type CakeRow = {
     slug: string;
     image_url: string | null;
     base_price: number;
+    starting_price: number;
     production_days: number;
     minimum_order_days: number;
     allow_image_upload: boolean;
@@ -240,9 +241,14 @@ export default function AdminCakesIndex({
                                     <h2 className="type-card-title mt-2.5">
                                         {cake.name}
                                     </h2>
-                                    <p className="type-numeral mt-1 text-base font-bold text-primary">
-                                        {formatRupiah(cake.base_price)}
-                                    </p>
+                                    <div className="mt-1">
+                                        <span className="type-meta block text-muted-foreground">
+                                            Mulai dari
+                                        </span>
+                                        <p className="type-numeral text-base font-bold text-primary">
+                                            {formatRupiah(cake.starting_price)}
+                                        </p>
+                                    </div>
                                     <p className="type-meta type-numeral mt-1 text-muted-foreground">
                                         Produksi {cake.production_days} hari •
                                         Min. H-{cake.minimum_order_days}

@@ -34,7 +34,12 @@ class CakeController extends Controller
             ->get(['id', 'name', 'slug']);
 
         $cakes = Cake::query()
-            ->with('category:id,name,slug')
+            ->with([
+                'category:id,name,slug',
+                'sizes:id,default_price',
+                'flavors:id,default_price',
+                'fillings:id,default_price',
+            ])
             ->filterCatalog($search, $selectedCategory)
             ->latest('id')
             ->get()
@@ -44,6 +49,7 @@ class CakeController extends Controller
                 'slug' => $cake->slug,
                 'image_url' => $cake->image_url,
                 'base_price' => $cake->base_price,
+                'starting_price' => $cake->startingPrice(),
                 'production_days' => $cake->production_days,
                 'minimum_order_days' => $cake->minimum_order_days,
                 'allow_image_upload' => $cake->allow_image_upload,
@@ -82,6 +88,7 @@ class CakeController extends Controller
                 'description' => $cake->description,
                 'image_url' => $cake->image_url,
                 'base_price' => $cake->base_price,
+                'starting_price' => $cake->startingPrice(),
                 'allow_image_upload' => $cake->allow_image_upload,
                 'production_days' => $cake->production_days,
                 'minimum_order_days' => $cake->minimum_order_days,
@@ -161,6 +168,7 @@ class CakeController extends Controller
                 'description' => $cake->description ?? '',
                 'image_url' => $cake->image_url,
                 'base_price' => $cake->base_price,
+                'starting_price' => $cake->startingPrice(),
                 'allow_image_upload' => $cake->allow_image_upload,
                 'production_days' => $cake->production_days,
                 'minimum_order_days' => $cake->minimum_order_days,

@@ -211,6 +211,29 @@ export default function AdminCakeForm({
         fillings: cake?.fillings ?? [],
     });
 
+    const minSelectedOptionPrice = (
+        available: MasterOption[],
+        selected: SelectedOption[],
+    ): number => {
+        if (selected.length === 0) {
+            return 0;
+        }
+
+        return Math.min(
+            ...selected.map((item) => {
+                const master = available.find((opt) => opt.id === item.id);
+
+                return item.additional_price ?? master?.default_price ?? 0;
+            }),
+        );
+    };
+
+    const estimatedStartingPrice =
+        (Number(form.data.base_price) || 0) +
+        minSelectedOptionPrice(availableSizes, form.data.sizes) +
+        minSelectedOptionPrice(availableFlavors, form.data.flavors) +
+        minSelectedOptionPrice(availableFillings, form.data.fillings);
+
     const handleSubmit = (event: React.FormEvent) => {
         event.preventDefault();
 
@@ -253,64 +276,105 @@ export default function AdminCakeForm({
 
                 <form
                     onSubmit={handleSubmit}
-                    className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-sm"
+                    className="space-y-8 rounded-xl border border-border bg-card p-6 shadow-sm"
                 >
-                    <div className="grid gap-5 md:grid-cols-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="name">Nama Kue</Label>
-                            <Input
-                                id="name"
-                                value={form.data.name}
-                                onChange={(e) =>
-                                    form.setData('name', e.target.value)
-                                }
-                                placeholder="Contoh: Vintage Heart Lambeth Cake"
-                            />
-                            <InputError message={form.errors.name} />
+                    <section className="space-y-5">
+                        <div className="space-y-1">
+                            <h2 className="type-card-title">
+                                1. Identitas &amp; Harga Desain
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                Tentukan nama, kategori, dan harga dasar desain
+                                sebelum penambahan opsi ukuran, rasa, maupun
+                                isian.
+                            </p>
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="category_id">Kategori</Label>
-                            <NativeSelect
-                                id="category_id"
-                                value={form.data.category_id}
-                                onChange={(e) =>
-                                    form.setData('category_id', e.target.value)
-                                }
-                            >
-                                {categories.map((category) => (
-                                    <option
-                                        key={category.id}
-                                        value={category.id}
-                                    >
-                                        {category.name}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                            <InputError message={form.errors.category_id} />
+                        <div className="grid gap-5 md:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="name">Nama Kue</Label>
+                                <Input
+                                    id="name"
+                                    value={form.data.name}
+                                    onChange={(e) =>
+                                        form.setData('name', e.target.value)
+                                    }
+                                    placeholder="Contoh: Vintage Heart Lambeth Cake"
+                                />
+                                <InputError message={form.errors.name} />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="category_id">Kategori</Label>
+                                <NativeSelect
+                                    id="category_id"
+                                    value={form.data.category_id}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'category_id',
+                                            e.target.value,
+                                        )
+                                    }
+                                >
+                                    {categories.map((category) => (
+                                        <option
+                                            key={category.id}
+                                            value={category.id}
+                                        >
+                                            {category.name}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                                <InputError message={form.errors.category_id} />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="base_price">
+                                    Harga Dasar Desain (Rupiah)
+                                </Label>
+                                <Input
+                                    id="base_price"
+                                    type="number"
+                                    min={0}
+                                    step={1000}
+                                    value={form.data.base_price}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'base_price',
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                />
+                                <InputError message={form.errors.base_price} />
+                            </div>
+
+                            <div className="flex flex-col justify-center rounded-lg bg-muted/40 px-4 py-3">
+                                <span className="text-xs font-medium text-muted-foreground">
+                                    Estimasi Harga Mulai di Katalog
+                                </span>
+                                <span className="type-numeral mt-0.5 text-lg font-bold text-primary">
+                                    {formatRupiah(estimatedStartingPrice)}
+                                </span>
+                                <span className="mt-0.5 text-[11px] text-muted-foreground">
+                                    Harga dasar desain + ukuran, rasa, dan isian
+                                    termurah yang dipilih.
+                                </span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="space-y-5 border-t border-border pt-6">
+                        <div className="space-y-1">
+                            <h2 className="type-card-title">
+                                2. Jadwal, Deskripsi &amp; Foto
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                Atur estimasi pengerjaan, batas pemesanan, foto
+                                produk, dan visibilitas di katalog publik.
+                            </p>
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="base_price">
-                                Harga Dasar (Rupiah)
-                            </Label>
-                            <Input
-                                id="base_price"
-                                type="number"
-                                min={0}
-                                step={1000}
-                                value={form.data.base_price}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'base_price',
-                                        Number(e.target.value),
-                                    )
-                                }
-                            />
-                            <InputError message={form.errors.base_price} />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-5 md:grid-cols-2">
                             <div className="space-y-2">
                                 <Label htmlFor="production_days">
                                     Estimasi Produksi (Hari)
@@ -352,104 +416,127 @@ export default function AdminCakeForm({
                                     message={form.errors.minimum_order_days}
                                 />
                             </div>
-                        </div>
 
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="description">Deskripsi Kue</Label>
-                            <Textarea
-                                id="description"
-                                rows={3}
-                                value={form.data.description}
-                                onChange={(e) =>
-                                    form.setData('description', e.target.value)
-                                }
-                                placeholder="Jelaskan karakter kue, dekorasi, dan kecocokan acara..."
-                            />
-                            <InputError message={form.errors.description} />
-                        </div>
+                            <div className="space-y-2 md:col-span-2">
+                                <Label htmlFor="description">
+                                    Deskripsi Kue
+                                </Label>
+                                <Textarea
+                                    id="description"
+                                    rows={3}
+                                    value={form.data.description}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'description',
+                                            e.target.value,
+                                        )
+                                    }
+                                    placeholder="Jelaskan karakter kue, dekorasi, dan kecocokan acara..."
+                                />
+                                <InputError message={form.errors.description} />
+                            </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="image">
-                                Foto Produk (Opsional)
-                            </Label>
-                            <Input
-                                id="image"
-                                type="file"
-                                accept="image/*"
-                                onChange={(e) =>
-                                    form.setData(
-                                        'image',
-                                        e.target.files?.[0] ?? null,
-                                    )
-                                }
-                            />
-                            <InputError message={form.errors.image} />
-                            {cake?.image_url && (
-                                <div className="mt-2 flex items-center gap-3 rounded-lg bg-muted/40 p-2.5">
-                                    <img
-                                        src={cake.image_url}
-                                        alt={`Foto saat ini untuk ${cake.name}`}
-                                        className="size-16 rounded-md border border-border object-cover"
+                            <div className="space-y-2">
+                                <Label htmlFor="image">
+                                    Foto Produk (Opsional)
+                                </Label>
+                                <Input
+                                    id="image"
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'image',
+                                            e.target.files?.[0] ?? null,
+                                        )
+                                    }
+                                />
+                                <InputError message={form.errors.image} />
+                                {cake?.image_url && (
+                                    <div className="mt-2 flex items-center gap-3 rounded-lg bg-muted/40 p-2.5">
+                                        <img
+                                            src={cake.image_url}
+                                            alt={`Foto saat ini untuk ${cake.name}`}
+                                            className="size-16 rounded-md border border-border object-cover"
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Foto saat ini tersimpan. Unggah foto
+                                            baru jika ingin mengganti.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col justify-center gap-3 pt-2">
+                                <label className="flex items-center gap-2 text-sm">
+                                    <Checkbox
+                                        checked={form.data.allow_image_upload}
+                                        onCheckedChange={(checked) =>
+                                            form.setData(
+                                                'allow_image_upload',
+                                                Boolean(checked),
+                                            )
+                                        }
                                     />
-                                    <p className="text-xs text-muted-foreground">
-                                        Foto saat ini tersimpan. Unggah foto
-                                        baru jika ingin mengganti.
-                                    </p>
-                                </div>
-                            )}
+                                    <span>
+                                        Izinkan pelanggan mengunggah foto
+                                        referensi
+                                    </span>
+                                </label>
+
+                                <label className="flex items-center gap-2 text-sm">
+                                    <Checkbox
+                                        checked={form.data.is_active}
+                                        onCheckedChange={(checked) =>
+                                            form.setData(
+                                                'is_active',
+                                                Boolean(checked),
+                                            )
+                                        }
+                                    />
+                                    <span>Tampilkan kue di katalog publik</span>
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="space-y-4 border-t border-border pt-6">
+                        <div className="space-y-1">
+                            <h2 className="type-card-title">
+                                3. Variasi Opsi &amp; Override Harga
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                Pilih ukuran, rasa, dan isian yang tersedia
+                                untuk kue ini. Kosongkan kolom harga jika
+                                mengikuti harga default dari menu Opsi Kue.
+                            </p>
                         </div>
 
-                        <div className="flex flex-col justify-center gap-3 pt-2">
-                            <label className="flex items-center gap-2 text-sm">
-                                <Checkbox
-                                    checked={form.data.allow_image_upload}
-                                    onCheckedChange={(checked) =>
-                                        form.setData(
-                                            'allow_image_upload',
-                                            Boolean(checked),
-                                        )
-                                    }
-                                />
-                                <span>
-                                    Izinkan pelanggan mengunggah foto referensi
-                                </span>
-                            </label>
-
-                            <label className="flex items-center gap-2 text-sm">
-                                <Checkbox
-                                    checked={form.data.is_active}
-                                    onCheckedChange={(checked) =>
-                                        form.setData(
-                                            'is_active',
-                                            Boolean(checked),
-                                        )
-                                    }
-                                />
-                                <span>Tampilkan kue di katalog publik</span>
-                            </label>
+                        <div className="grid gap-4 lg:grid-cols-3">
+                            <OptionPivotChecklist
+                                title="Ukuran (Sizes)"
+                                available={availableSizes}
+                                selected={form.data.sizes}
+                                onChange={(next) => form.setData('sizes', next)}
+                            />
+                            <OptionPivotChecklist
+                                title="Rasa (Flavors)"
+                                available={availableFlavors}
+                                selected={form.data.flavors}
+                                onChange={(next) =>
+                                    form.setData('flavors', next)
+                                }
+                            />
+                            <OptionPivotChecklist
+                                title="Isian (Fillings)"
+                                available={availableFillings}
+                                selected={form.data.fillings}
+                                onChange={(next) =>
+                                    form.setData('fillings', next)
+                                }
+                            />
                         </div>
-                    </div>
-
-                    <div className="grid gap-4 lg:grid-cols-3">
-                        <OptionPivotChecklist
-                            title="Ukuran (Sizes)"
-                            available={availableSizes}
-                            selected={form.data.sizes}
-                            onChange={(next) => form.setData('sizes', next)}
-                        />
-                        <OptionPivotChecklist
-                            title="Rasa (Flavors)"
-                            available={availableFlavors}
-                            selected={form.data.flavors}
-                            onChange={(next) => form.setData('flavors', next)}
-                        />
-                        <OptionPivotChecklist
-                            title="Isian (Fillings)"
-                            available={availableFillings}
-                            selected={form.data.fillings}
-                            onChange={(next) => form.setData('fillings', next)}
-                        />
-                    </div>
+                    </section>
 
                     <div className="flex justify-end gap-3 border-t border-border pt-5">
                         <Button asChild variant="outline">
