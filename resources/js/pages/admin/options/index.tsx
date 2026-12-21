@@ -16,14 +16,16 @@ type OptionItem = {
     name: string;
     default_price: number;
     is_active: boolean;
+    input_type?: 'checkbox' | 'option';
 };
 
-type OptionType = 'sizes' | 'flavors' | 'fillings';
+type OptionType = 'sizes' | 'flavors' | 'fillings' | 'decorations';
 
 type Props = {
     sizes: OptionItem[];
     flavors: OptionItem[];
     fillings: OptionItem[];
+    decorations: OptionItem[];
 };
 
 const TAB_CONFIG: {
@@ -61,12 +63,26 @@ const TAB_CONFIG: {
         placeholder: 'Contoh: Strawberry Compote',
         addButtonLabel: 'Tambah Isian',
     },
+    {
+        type: 'decorations',
+        label: 'Hiasan',
+        heading: 'Master Hiasan (Statis)',
+        description:
+            'Daftar hiasan bersifat tetap (tidak dapat ditambah atau dihapus). Atur harga default dan status aktif setiap item.',
+        placeholder: '',
+        addButtonLabel: '',
+    },
 ];
 
 const formatRupiah = (amount: number): string =>
     `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`;
 
-export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
+export default function AdminOptionsIndex({
+    sizes,
+    flavors,
+    fillings,
+    decorations,
+}: Props) {
     const [activeTab, setActiveTab] = useState<OptionType>('sizes');
     const [deleteTarget, setDeleteTarget] = useState<OptionItem | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -76,7 +92,10 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
         sizes,
         flavors,
         fillings,
+        decorations,
     };
+
+    const isStatic = activeTab === 'decorations';
 
     const currentConfig =
         TAB_CONFIG.find((tab) => tab.type === activeTab) ?? TAB_CONFIG[0];
@@ -121,11 +140,24 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
 
     const handleSaveEdit = (event: React.FormEvent, item: OptionItem) => {
         event.preventDefault();
-        editForm.transform((data) => ({
-            name: data.name,
-            default_price: Math.max(0, Number(data.default_price) || 0),
-            is_active: item.is_active,
-        }));
+        editForm.transform((data) =>
+            isStatic
+                ? {
+                      default_price: Math.max(
+                          0,
+                          Number(data.default_price) || 0,
+                      ),
+                      is_active: item.is_active,
+                  }
+                : {
+                      name: data.name,
+                      default_price: Math.max(
+                          0,
+                          Number(data.default_price) || 0,
+                      ),
+                      is_active: item.is_active,
+                  },
+        );
         editForm.patch(
             admin.options.update({ type: activeTab, id: item.id }).url,
             {
@@ -138,11 +170,16 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
     const toggleActive = (item: OptionItem) => {
         router.patch(
             admin.options.update({ type: activeTab, id: item.id }).url,
-            {
-                name: item.name,
-                default_price: item.default_price,
-                is_active: !item.is_active,
-            },
+            isStatic
+                ? {
+                      default_price: item.default_price,
+                      is_active: !item.is_active,
+                  }
+                : {
+                      name: item.name,
+                      default_price: item.default_price,
+                      is_active: !item.is_active,
+                  },
             { preserveScroll: true },
         );
     };
@@ -173,9 +210,10 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                 <div className="space-y-1">
                     <h1 className="type-page-title">Opsi Kue</h1>
                     <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
-                        Kelola daftar Ukuran, Rasa (Flavor), dan Isian (Filling)
-                        beserta harga default-nya. Harga pada kue otomatis
-                        mengikuti daftar ini kecuali di-override per kue.
+                        Kelola daftar Ukuran, Rasa (Flavor), Isian (Filling),
+                        dan Hiasan beserta harga default-nya. Harga pada kue
+                        otomatis mengikuti daftar ini kecuali di-override per
+                        kue.
                     </p>
                 </div>
 
@@ -221,68 +259,77 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                             </p>
                         </div>
 
-                        <form
-                            onSubmit={handleAdd}
-                            className="flex w-full flex-wrap items-end gap-3 lg:w-auto"
-                        >
-                            <div className="min-w-[200px] flex-1 space-y-1.5">
-                                <Label
-                                    htmlFor="new-option-name"
-                                    className="text-xs text-muted-foreground"
-                                >
-                                    Nama {currentConfig.label}
-                                </Label>
-                                <Input
-                                    id="new-option-name"
-                                    value={addForm.data.name}
-                                    onChange={(e) =>
-                                        addForm.setData('name', e.target.value)
-                                    }
-                                    placeholder={currentConfig.placeholder}
-                                    className="h-10"
-                                />
-                                <InputError message={addForm.errors.name} />
-                            </div>
-
-                            <div className="w-40 space-y-1.5">
-                                <Label
-                                    htmlFor="new-option-price"
-                                    className="text-xs text-muted-foreground"
-                                >
-                                    Harga Default
-                                </Label>
-                                <div className="relative">
-                                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs text-muted-foreground">
-                                        +Rp
-                                    </span>
+                        {!isStatic ? (
+                            <form
+                                onSubmit={handleAdd}
+                                className="flex w-full flex-wrap items-end gap-3 lg:w-auto"
+                            >
+                                <div className="min-w-[200px] flex-1 space-y-1.5">
+                                    <Label
+                                        htmlFor="new-option-name"
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Nama {currentConfig.label}
+                                    </Label>
                                     <Input
-                                        id="new-option-price"
-                                        type="number"
-                                        min={0}
-                                        step={1000}
-                                        value={addForm.data.default_price}
+                                        id="new-option-name"
+                                        value={addForm.data.name}
                                         onChange={(e) =>
                                             addForm.setData(
-                                                'default_price',
+                                                'name',
                                                 e.target.value,
                                             )
                                         }
-                                        className="h-10 pl-10 tabular-nums"
+                                        placeholder={currentConfig.placeholder}
+                                        className="h-10"
+                                    />
+                                    <InputError message={addForm.errors.name} />
+                                </div>
+
+                                <div className="w-40 space-y-1.5">
+                                    <Label
+                                        htmlFor="new-option-price"
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Harga Default
+                                    </Label>
+                                    <div className="relative">
+                                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs text-muted-foreground">
+                                            +Rp
+                                        </span>
+                                        <Input
+                                            id="new-option-price"
+                                            type="number"
+                                            min={0}
+                                            step={1000}
+                                            value={addForm.data.default_price}
+                                            onChange={(e) =>
+                                                addForm.setData(
+                                                    'default_price',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-10 pl-10 tabular-nums"
+                                        />
+                                    </div>
+                                    <InputError
+                                        message={addForm.errors.default_price}
                                     />
                                 </div>
-                                <InputError
-                                    message={addForm.errors.default_price}
-                                />
-                            </div>
 
-                            <Button
-                                type="submit"
-                                disabled={addForm.processing}
-                                className="h-10"
-                            >
-                                {currentConfig.addButtonLabel}
-                            </Button>
-                        </form>
+                                <Button
+                                    type="submit"
+                                    disabled={addForm.processing}
+                                    className="h-10"
+                                >
+                                    {currentConfig.addButtonLabel}
+                                </Button>
+                            </form>
+                        ) : (
+                            <Badge variant="outline" className="shrink-0">
+                                Daftar Tetap (Statis)
+                            </Badge>
+                        )}
                     </div>
 
                     {items.length === 0 ? (
@@ -314,21 +361,34 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                                                 >
                                                     Nama
                                                 </Label>
-                                                <Input
-                                                    id={`mobile-name-${item.id}`}
-                                                    value={editForm.data.name}
-                                                    onChange={(e) =>
-                                                        editForm.setData(
-                                                            'name',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                                <InputError
-                                                    message={
-                                                        editForm.errors.name
-                                                    }
-                                                />
+                                                {isStatic ? (
+                                                    <p className="text-sm font-medium text-foreground">
+                                                        {item.name}
+                                                    </p>
+                                                ) : (
+                                                    <>
+                                                        <Input
+                                                            id={`mobile-name-${item.id}`}
+                                                            value={
+                                                                editForm.data
+                                                                    .name
+                                                            }
+                                                            onChange={(e) =>
+                                                                editForm.setData(
+                                                                    'name',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                editForm.errors
+                                                                    .name
+                                                            }
+                                                        />
+                                                    </>
+                                                )}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label
@@ -390,9 +450,22 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                                         >
                                             <div className="flex items-start justify-between gap-2">
                                                 <div>
-                                                    <p className="font-medium text-foreground">
-                                                        {item.name}
-                                                    </p>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <p className="font-medium text-foreground">
+                                                            {item.name}
+                                                        </p>
+                                                        {item.input_type && (
+                                                            <Badge
+                                                                variant="secondary"
+                                                                className="text-[11px]"
+                                                            >
+                                                                {item.input_type ===
+                                                                'checkbox'
+                                                                    ? 'Checkbox'
+                                                                    : 'Option'}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
                                                     <p className="type-numeral mt-0.5 text-xs text-muted-foreground">
                                                         {item.default_price > 0
                                                             ? `+${formatRupiah(item.default_price)}`
@@ -435,20 +508,24 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                                                         ? 'Nonaktifkan'
                                                         : 'Aktifkan'}
                                                 </Button>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    aria-label={`Hapus ${item.name}`}
-                                                    onClick={() =>
-                                                        setDeleteTarget(item)
-                                                    }
-                                                >
-                                                    <Trash2
-                                                        aria-hidden="true"
-                                                        className="size-4 text-destructive"
-                                                    />
-                                                </Button>
+                                                {!isStatic && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        aria-label={`Hapus ${item.name}`}
+                                                        onClick={() =>
+                                                            setDeleteTarget(
+                                                                item,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Trash2
+                                                            aria-hidden="true"
+                                                            className="size-4 text-destructive"
+                                                        />
+                                                    </Button>
+                                                )}
                                             </div>
                                         </div>
                                     ),
@@ -509,32 +586,42 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                                                                 >
                                                                     Nama Opsi
                                                                 </Label>
-                                                                <Input
-                                                                    id={`edit-name-${item.id}`}
-                                                                    value={
-                                                                        editForm
-                                                                            .data
-                                                                            .name
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        editForm.setData(
-                                                                            'name',
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                        )
-                                                                    }
-                                                                    className="h-9"
-                                                                />
-                                                                <InputError
-                                                                    message={
-                                                                        editForm
-                                                                            .errors
-                                                                            .name
-                                                                    }
-                                                                />
+                                                                {isStatic ? (
+                                                                    <p className="flex h-9 items-center text-sm font-medium text-foreground">
+                                                                        {
+                                                                            item.name
+                                                                        }
+                                                                    </p>
+                                                                ) : (
+                                                                    <>
+                                                                        <Input
+                                                                            id={`edit-name-${item.id}`}
+                                                                            value={
+                                                                                editForm
+                                                                                    .data
+                                                                                    .name
+                                                                            }
+                                                                            onChange={(
+                                                                                e,
+                                                                            ) =>
+                                                                                editForm.setData(
+                                                                                    'name',
+                                                                                    e
+                                                                                        .target
+                                                                                        .value,
+                                                                                )
+                                                                            }
+                                                                            className="h-9"
+                                                                        />
+                                                                        <InputError
+                                                                            message={
+                                                                                editForm
+                                                                                    .errors
+                                                                                    .name
+                                                                            }
+                                                                        />
+                                                                    </>
+                                                                )}
                                                             </div>
                                                             <div className="w-40 space-y-1">
                                                                 <Label
@@ -613,7 +700,22 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                                                     className="transition-colors hover:bg-muted/30"
                                                 >
                                                     <td className="py-3.5 pr-4 font-medium text-foreground">
-                                                        {item.name}
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span>
+                                                                {item.name}
+                                                            </span>
+                                                            {item.input_type && (
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className="text-[11px]"
+                                                                >
+                                                                    {item.input_type ===
+                                                                    'checkbox'
+                                                                        ? 'Checkbox'
+                                                                        : 'Option'}
+                                                                </Badge>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="type-numeral px-4 py-3.5 text-muted-foreground">
                                                         {item.default_price > 0
@@ -666,22 +768,24 @@ export default function AdminOptionsIndex({ sizes, flavors, fillings }: Props) {
                                                                     ? 'Nonaktifkan'
                                                                     : 'Aktifkan'}
                                                             </Button>
-                                                            <Button
-                                                                type="button"
-                                                                size="sm"
-                                                                variant="ghost"
-                                                                aria-label={`Hapus ${item.name}`}
-                                                                onClick={() =>
-                                                                    setDeleteTarget(
-                                                                        item,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Trash2
-                                                                    aria-hidden="true"
-                                                                    className="size-4 text-destructive"
-                                                                />
-                                                            </Button>
+                                                            {!isStatic && (
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                    aria-label={`Hapus ${item.name}`}
+                                                                    onClick={() =>
+                                                                        setDeleteTarget(
+                                                                            item,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Trash2
+                                                                        aria-hidden="true"
+                                                                        className="size-4 text-destructive"
+                                                                    />
+                                                                </Button>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>

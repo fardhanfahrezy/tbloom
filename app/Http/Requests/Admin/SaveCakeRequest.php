@@ -35,6 +35,9 @@ class SaveCakeRequest extends FormRequest
             'fillings' => ['nullable', 'array'],
             'fillings.*.id' => ['required', 'integer', 'exists:fillings,id'],
             'fillings.*.additional_price' => ['nullable', 'integer', 'min:0'],
+            'decorations' => ['nullable', 'array'],
+            'decorations.*.id' => ['required', 'integer', 'exists:decorations,id'],
+            'decorations.*.additional_price' => ['nullable', 'integer', 'min:0'],
         ];
     }
 

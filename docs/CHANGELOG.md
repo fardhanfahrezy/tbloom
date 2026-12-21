@@ -4,6 +4,20 @@ Dokumen ini mencatat riwayat perubahan signifikan pada konfigurasi, kode, dan do
 
 ---
 
+## [Kategori Statis Hiasan (`decorations`)] — 2026-12-20
+
+### Added & Changed
+
+- **Database & Models (`2026_12_20_000001_create_decorations_tables`):**
+    - Menambahkan tabel `decorations` (di-seed idempoten 4 baris statis: `buah` bertipe `checkbox`, serta `mini-crown`, `mid-crown`, dan `big-crown` bertipe `option`), `cake_decorations` (`additional_price` nullable mengikuti `default_price`), `order_decorations` (`name_snapshot`, `price_snapshot`), dan kolom `orders.decoration_price_snapshot`.
+    - Menambahkan model `Decoration` dan `DecorationFactory`, serta relasi `decorations()` pada `Cake` dan `Order`.
+- **Routes, Controllers, Requests, & Services:**
+    - Menambahkan tab statis **Hiasan** pada `CakeOptionController` & `/admin/options` (tanpa form Tambah & tanpa tombol Hapus; `POST` untuk `decorations` ditolak `404`, `DELETE` ditolak `405`, `PATCH` hanya memperbarui `default_price` dan `is_active` tanpa mengubah `name`).
+    - Menghubungkan hiasan ke `Admin\CakeController`, `SaveCakeRequest`, `Owner\CatalogController`, `CatalogController`, `StoreOrderRequest` (maksimal 1 item bertipe `option`), `OrderPricingService`, `OrderQuoteService`, `OrderLifecycleService`, `OrderController`, dan `Admin\OrderController`.
+- **Keputusan Bisnis:** Sifat statis (tidak bisa ditambah/dikurangi) pada kategori Hiasan merupakan keputusan eksplisit owner.
+
+---
+
 ## [WhatsApp Notification via Fonnte (Queue + Events + Outbox + Logs)] — 2026-12-14
 
 ### Added & Changed

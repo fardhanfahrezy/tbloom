@@ -28,6 +28,8 @@ class StoreOrderRequest extends FormRequest
             'size_id' => ['nullable', 'integer', 'exists:sizes,id'],
             'flavor_id' => ['nullable', 'integer', 'exists:flavors,id'],
             'filling_id' => ['nullable', 'integer', 'exists:fillings,id'],
+            'decoration_ids' => ['nullable', 'array'],
+            'decoration_ids.*' => ['integer', 'distinct', 'exists:decorations,id'],
             'required_date' => ['required', 'date_format:Y-m-d'],
             'recipient_name' => ['required', 'string', 'max:120'],
             'recipient_age' => ['nullable', 'integer', 'min:1', 'max:150'],
@@ -118,6 +120,24 @@ class StoreOrderRequest extends FormRequest
             $fillingId = $this->integer('filling_id');
             if ($fillingId === 0 || ! $cake->fillings()->where('fillings.id', $fillingId)->where('fillings.is_active', true)->exists()) {
                 $validator->errors()->add('filling_id', 'Isian kue yang dipilih tidak valid untuk produk ini.');
+            }
+        }
+
+        $decorationIds = array_values(array_unique(array_map('intval', $this->input('decoration_ids', []))));
+        if ($decorationIds !== []) {
+            $attached = $cake->decorations()
+                ->where('decorations.is_active', true)
+                ->whereIn('decorations.id', $decorationIds)
+                ->get(['decorations.id', 'decorations.input_type']);
+
+            if ($attached->count() !== count($decorationIds)) {
+                $validator->errors()->add('decoration_ids', 'Hiasan kue yang dipilih tidak tersedia untuk produk ini.');
+
+                return;
+            }
+
+            if ($attached->where('input_type', 'option')->count() > 1) {
+                $validator->errors()->add('decoration_ids', 'Hanya dapat memilih satu ukuran mahkota (Mini/Mid/Big Crown).');
             }
         }
     }

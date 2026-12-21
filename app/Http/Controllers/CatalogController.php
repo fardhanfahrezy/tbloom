@@ -106,6 +106,7 @@ class CatalogController extends Controller
             'sizes' => fn ($query) => $query->where('is_active', true)->orderBy('name'),
             'flavors' => fn ($query) => $query->where('is_active', true)->orderBy('name'),
             'fillings' => fn ($query) => $query->where('is_active', true)->orderBy('name'),
+            'decorations' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('id'),
         ]);
 
         abort_unless($cake->is_active && ($cake->category->is_active ?? false), 404);
@@ -140,6 +141,13 @@ class CatalogController extends Controller
                     'id' => $filling->id,
                     'name' => $filling->name,
                     'additional_price' => Cake::resolveOptionPrice($filling),
+                ])->values(),
+                'decorations' => $cake->decorations->map(fn ($decoration): array => [
+                    'id' => $decoration->id,
+                    'name' => $decoration->name,
+                    'slug' => $decoration->slug,
+                    'input_type' => $decoration->input_type,
+                    'additional_price' => Cake::resolveOptionPrice($decoration),
                 ])->values(),
             ],
             'earliestDateLabel' => $this->capacityService->earliestValidDate($cake)->format('d M Y'),

@@ -72,7 +72,7 @@ class Cake extends Model
         });
     }
 
-    public static function resolveOptionOverridePrice(Size|Flavor|Filling|null $option): ?int
+    public static function resolveOptionOverridePrice(Size|Flavor|Filling|Decoration|null $option): ?int
     {
         if ($option === null || ! $option->relationLoaded('pivot')) {
             return null;
@@ -83,7 +83,7 @@ class Cake extends Model
         return $value !== null ? max(0, (int) $value) : null;
     }
 
-    public static function resolveOptionPrice(Size|Flavor|Filling|null $option): int
+    public static function resolveOptionPrice(Size|Flavor|Filling|Decoration|null $option): int
     {
         if ($option === null) {
             return 0;
@@ -167,6 +167,16 @@ class Cake extends Model
     public function fillings(): BelongsToMany
     {
         return $this->belongsToMany(Filling::class, 'cake_fillings')
+            ->withPivot('additional_price')
+            ->withTimestamps();
+    }
+
+    /**
+     * @return BelongsToMany<Decoration, $this>
+     */
+    public function decorations(): BelongsToMany
+    {
+        return $this->belongsToMany(Decoration::class, 'cake_decorations')
             ->withPivot('additional_price')
             ->withTimestamps();
     }

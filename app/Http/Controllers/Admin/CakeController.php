@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveCakeRequest;
 use App\Models\Cake;
 use App\Models\Category;
+use App\Models\Decoration;
 use App\Models\Filling;
 use App\Models\Flavor;
 use App\Models\Size;
@@ -78,6 +79,7 @@ class CakeController extends Controller
             'sizes' => fn ($query) => $query->orderBy('name'),
             'flavors' => fn ($query) => $query->orderBy('name'),
             'fillings' => fn ($query) => $query->orderBy('name'),
+            'decorations' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
         ]);
 
         return Inertia::render('admin/cakes/show', [
@@ -115,6 +117,13 @@ class CakeController extends Controller
                     'name' => $fl->name,
                     'is_active' => (bool) $fl->is_active,
                     'additional_price' => Cake::resolveOptionPrice($fl),
+                ])->values(),
+                'decorations' => $cake->decorations->map(fn ($d): array => [
+                    'id' => $d->id,
+                    'name' => $d->name,
+                    'input_type' => $d->input_type,
+                    'is_active' => (bool) $d->is_active,
+                    'additional_price' => Cake::resolveOptionPrice($d),
                 ])->values(),
             ],
         ]);
@@ -158,7 +167,7 @@ class CakeController extends Controller
 
     public function edit(Cake $cake): Response
     {
-        $cake->load(['sizes', 'flavors', 'fillings']);
+        $cake->load(['sizes', 'flavors', 'fillings', 'decorations']);
 
         return Inertia::render('admin/cakes/form', [
             'cake' => [
@@ -184,6 +193,10 @@ class CakeController extends Controller
                 'fillings' => $cake->fillings->map(fn ($fl): array => [
                     'id' => $fl->id,
                     'additional_price' => Cake::resolveOptionOverridePrice($fl),
+                ])->values(),
+                'decorations' => $cake->decorations->map(fn ($d): array => [
+                    'id' => $d->id,
+                    'additional_price' => Cake::resolveOptionOverridePrice($d),
                 ])->values(),
             ],
             ...$this->optionProps(),
@@ -257,6 +270,7 @@ class CakeController extends Controller
             'availableSizes' => Size::query()->orderBy('name')->get(['id', 'name', 'default_price', 'is_active']),
             'availableFlavors' => Flavor::query()->orderBy('name')->get(['id', 'name', 'default_price', 'is_active']),
             'availableFillings' => Filling::query()->orderBy('name')->get(['id', 'name', 'default_price', 'is_active']),
+            'availableDecorations' => Decoration::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'input_type', 'default_price', 'is_active']),
         ];
     }
 
@@ -268,6 +282,7 @@ class CakeController extends Controller
         $cake->sizes()->sync($this->formatPivot($validated['sizes'] ?? []));
         $cake->flavors()->sync($this->formatPivot($validated['flavors'] ?? []));
         $cake->fillings()->sync($this->formatPivot($validated['fillings'] ?? []));
+        $cake->decorations()->sync($this->formatPivot($validated['decorations'] ?? []));
     }
 
     /**

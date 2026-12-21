@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { CakeImage } from '@/components/cake-image-placeholder';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formatRupiah } from '@/lib/utils';
 import owner from '@/routes/owner';
 
@@ -19,6 +20,10 @@ type CakeOptionItem = {
     name: string;
     is_active: boolean;
     additional_price: number;
+};
+
+type DecorationOptionItem = CakeOptionItem & {
+    input_type: 'checkbox' | 'option';
 };
 
 type Props = {
@@ -43,6 +48,7 @@ type Props = {
         sizes: CakeOptionItem[];
         flavors: CakeOptionItem[];
         fillings: CakeOptionItem[];
+        decorations: DecorationOptionItem[];
     };
 };
 
@@ -56,18 +62,37 @@ export default function OwnerCatalogShow({ cake }: Props) {
     const [selectedFillingId, setSelectedFillingId] = useState<number | null>(
         cake.fillings[0]?.id ?? null,
     );
+    const [selectedCheckboxIds, setSelectedCheckboxIds] = useState<number[]>(
+        [],
+    );
+    const [selectedCrownId, setSelectedCrownId] = useState<number | null>(null);
+
+    const checkboxDecorations = cake.decorations.filter(
+        (d) => d.input_type === 'checkbox',
+    );
+    const optionDecorations = cake.decorations.filter(
+        (d) => d.input_type === 'option',
+    );
+    const selectedDecorationIds = [
+        ...selectedCheckboxIds,
+        ...(selectedCrownId !== null ? [selectedCrownId] : []),
+    ];
 
     const selectedSize = cake.sizes.find((s) => s.id === selectedSizeId);
     const selectedFlavor = cake.flavors.find((f) => f.id === selectedFlavorId);
     const selectedFilling = cake.fillings.find(
         (fl) => fl.id === selectedFillingId,
     );
+    const decorationTotal = cake.decorations
+        .filter((d) => selectedDecorationIds.includes(d.id))
+        .reduce((sum, d) => sum + d.additional_price, 0);
 
     const simulatedTotal =
         cake.base_price +
         (selectedSize?.additional_price ?? 0) +
         (selectedFlavor?.additional_price ?? 0) +
-        (selectedFilling?.additional_price ?? 0);
+        (selectedFilling?.additional_price ?? 0) +
+        decorationTotal;
 
     return (
         <>
@@ -298,6 +323,108 @@ export default function OwnerCatalogShow({ cake }: Props) {
                                             </Button>
                                         ))}
                                     </div>
+                                </div>
+                            )}
+
+                            {cake.decorations.length > 0 && (
+                                <div className="space-y-3">
+                                    <h2 className="text-sm font-semibold">
+                                        Hiasan Tersedia (Opsional)
+                                    </h2>
+                                    {checkboxDecorations.length > 0 && (
+                                        <div className="flex flex-wrap gap-3">
+                                            {checkboxDecorations.map(
+                                                (decoration) => (
+                                                    <label
+                                                        key={decoration.id}
+                                                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/40"
+                                                    >
+                                                        <Checkbox
+                                                            checked={selectedCheckboxIds.includes(
+                                                                decoration.id,
+                                                            )}
+                                                            onCheckedChange={(
+                                                                next,
+                                                            ) =>
+                                                                setSelectedCheckboxIds(
+                                                                    (prev) =>
+                                                                        next
+                                                                            ? [
+                                                                                  ...prev,
+                                                                                  decoration.id,
+                                                                              ]
+                                                                            : prev.filter(
+                                                                                  (
+                                                                                      id,
+                                                                                  ) =>
+                                                                                      id !==
+                                                                                      decoration.id,
+                                                                              ),
+                                                                )
+                                                            }
+                                                        />
+                                                        <span className="type-numeral">
+                                                            {decoration.name}
+                                                            {decoration.additional_price >
+                                                                0 &&
+                                                                ` (+${formatRupiah(decoration.additional_price)})`}
+                                                        </span>
+                                                    </label>
+                                                ),
+                                            )}
+                                        </div>
+                                    )}
+                                    {optionDecorations.length > 0 && (
+                                        <div className="flex flex-wrap gap-2">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                aria-pressed={
+                                                    selectedCrownId === null
+                                                }
+                                                variant={
+                                                    selectedCrownId === null
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                                onClick={() =>
+                                                    setSelectedCrownId(null)
+                                                }
+                                            >
+                                                Tanpa Mahkota
+                                            </Button>
+                                            {optionDecorations.map(
+                                                (decoration) => (
+                                                    <Button
+                                                        key={decoration.id}
+                                                        type="button"
+                                                        size="sm"
+                                                        className="type-numeral"
+                                                        aria-pressed={
+                                                            selectedCrownId ===
+                                                            decoration.id
+                                                        }
+                                                        variant={
+                                                            selectedCrownId ===
+                                                            decoration.id
+                                                                ? 'default'
+                                                                : 'outline'
+                                                        }
+                                                        onClick={() =>
+                                                            setSelectedCrownId(
+                                                                decoration.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        {decoration.name}
+                                                        {decoration.additional_price >
+                                                            0 &&
+                                                            ` (+${formatRupiah(decoration.additional_price)})`}
+                                                    </Button>
+                                                ),
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>

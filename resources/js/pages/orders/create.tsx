@@ -28,6 +28,7 @@ import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Drawer,
     DrawerClose,
@@ -56,6 +57,14 @@ type OptionItem = {
     additional_price: number;
 };
 
+type DecorationItem = {
+    id: number;
+    name: string;
+    slug: string;
+    input_type: 'checkbox' | 'option';
+    additional_price: number;
+};
+
 type TimeSlotItem = {
     id: number;
     label: string;
@@ -74,11 +83,13 @@ type Props = {
         sizes: OptionItem[];
         flavors: OptionItem[];
         fillings: OptionItem[];
+        decorations: DecorationItem[];
     };
     initialSelection: {
         size_id: number | null;
         flavor_id: number | null;
         filling_id: number | null;
+        decoration_ids: number[];
     };
     timeSlots: TimeSlotItem[];
     earliestDate: string;
@@ -121,6 +132,7 @@ type PreviewResponse = {
         size_price: number;
         flavor_price: number;
         filling_price: number;
+        decoration_price: number;
         subtotal: number;
         delivery_fee: number;
         payment_fee: number;
@@ -217,6 +229,7 @@ export default function OrderCreate({
         size_id: number | null;
         flavor_id: number | null;
         filling_id: number | null;
+        decoration_ids: number[];
         required_date: string;
         recipient_name: string;
         recipient_age: string;
@@ -234,6 +247,7 @@ export default function OrderCreate({
         size_id: initialSelection.size_id,
         flavor_id: initialSelection.flavor_id,
         filling_id: initialSelection.filling_id,
+        decoration_ids: initialSelection.decoration_ids ?? [],
         required_date: earliestDate,
         recipient_name: '',
         recipient_age: '',
@@ -285,6 +299,7 @@ export default function OrderCreate({
                 size_id: form.data.size_id,
                 flavor_id: form.data.flavor_id,
                 filling_id: form.data.filling_id,
+                decoration_ids: form.data.decoration_ids,
                 fulfillment_method: form.data.fulfillment_method,
                 delivery_latitude: form.data.delivery_latitude,
                 delivery_longitude: form.data.delivery_longitude,
@@ -323,6 +338,7 @@ export default function OrderCreate({
         form.data.size_id,
         form.data.flavor_id,
         form.data.filling_id,
+        form.data.decoration_ids,
         form.data.fulfillment_method,
         form.data.delivery_latitude,
         form.data.delivery_longitude,
@@ -337,18 +353,56 @@ export default function OrderCreate({
     const selectedFilling = cake.fillings.find(
         (fl) => fl.id === form.data.filling_id,
     );
+    const checkboxDecorations = cake.decorations.filter(
+        (d) => d.input_type === 'checkbox',
+    );
+    const optionDecorations = cake.decorations.filter(
+        (d) => d.input_type === 'option',
+    );
+    const selectedDecorations = cake.decorations.filter((d) =>
+        form.data.decoration_ids.includes(d.id),
+    );
+    const selectedCrownId =
+        optionDecorations.find((d) => form.data.decoration_ids.includes(d.id))
+            ?.id ?? null;
+    const selectedDecorationsPrice = selectedDecorations.reduce(
+        (sum, d) => sum + d.additional_price,
+        0,
+    );
+
+    const toggleCheckboxDecoration = (id: number, checked: boolean) => {
+        const next = checked
+            ? Array.from(new Set([...form.data.decoration_ids, id]))
+            : form.data.decoration_ids.filter((item) => item !== id);
+
+        form.setData('decoration_ids', next);
+    };
+
+    const selectCrownDecoration = (crownId: number | null) => {
+        const crownIds = optionDecorations.map((d) => d.id);
+        const withoutCrowns = form.data.decoration_ids.filter(
+            (id) => !crownIds.includes(id),
+        );
+
+        form.setData(
+            'decoration_ids',
+            crownId !== null ? [...withoutCrowns, crownId] : withoutCrowns,
+        );
+    };
 
     const fallbackSubtotal =
         cake.base_price +
         (selectedSize?.additional_price ?? 0) +
         (selectedFlavor?.additional_price ?? 0) +
-        (selectedFilling?.additional_price ?? 0);
+        (selectedFilling?.additional_price ?? 0) +
+        selectedDecorationsPrice;
 
     const pricing = preview?.pricing ?? {
         base_price: cake.base_price,
         size_price: selectedSize?.additional_price ?? 0,
         flavor_price: selectedFlavor?.additional_price ?? 0,
         filling_price: selectedFilling?.additional_price ?? 0,
+        decoration_price: selectedDecorationsPrice,
         subtotal: fallbackSubtotal,
         delivery_fee: 0,
         payment_fee: 0,
@@ -579,6 +633,7 @@ export default function OrderCreate({
                     'size_id',
                     'flavor_id',
                     'filling_id',
+                    'decoration_ids',
                     'recipient_name',
                     'recipient_age',
                     'cake_message',
@@ -800,6 +855,18 @@ export default function OrderCreate({
                                             <span className="font-medium tabular-nums">
                                                 {formatRupiah(
                                                     pricing.filling_price,
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {pricing.decoration_price > 0 && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">
+                                                Tambahan Hiasan
+                                            </span>
+                                            <span className="font-medium tabular-nums">
+                                                {formatRupiah(
+                                                    pricing.decoration_price,
                                                 )}
                                             </span>
                                         </div>
@@ -1157,6 +1224,118 @@ export default function OrderCreate({
                                                             message={
                                                                 form.errors
                                                                     .filling_id
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
+
+                                                {cake.decorations.length >
+                                                    0 && (
+                                                    <div className="space-y-3">
+                                                        <Label>
+                                                            Hiasan Kue
+                                                            (Opsional)
+                                                        </Label>
+                                                        {checkboxDecorations.length >
+                                                            0 && (
+                                                            <div className="flex flex-wrap gap-3">
+                                                                {checkboxDecorations.map(
+                                                                    (
+                                                                        decoration,
+                                                                    ) => (
+                                                                        <label
+                                                                            key={
+                                                                                decoration.id
+                                                                            }
+                                                                            className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/40"
+                                                                        >
+                                                                            <Checkbox
+                                                                                checked={form.data.decoration_ids.includes(
+                                                                                    decoration.id,
+                                                                                )}
+                                                                                onCheckedChange={(
+                                                                                    next,
+                                                                                ) =>
+                                                                                    toggleCheckboxDecoration(
+                                                                                        decoration.id,
+                                                                                        Boolean(
+                                                                                            next,
+                                                                                        ),
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <span className="type-numeral">
+                                                                                {
+                                                                                    decoration.name
+                                                                                }
+                                                                                {decoration.additional_price >
+                                                                                    0 &&
+                                                                                    ` (+${formatRupiah(decoration.additional_price)})`}
+                                                                            </span>
+                                                                        </label>
+                                                                    ),
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                        {optionDecorations.length >
+                                                            0 && (
+                                                            <div className="flex flex-wrap gap-2">
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant={
+                                                                        selectedCrownId ===
+                                                                        null
+                                                                            ? 'default'
+                                                                            : 'outline'
+                                                                    }
+                                                                    onClick={() =>
+                                                                        selectCrownDecoration(
+                                                                            null,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Tanpa
+                                                                    Mahkota
+                                                                </Button>
+                                                                {optionDecorations.map(
+                                                                    (
+                                                                        decoration,
+                                                                    ) => (
+                                                                        <Button
+                                                                            key={
+                                                                                decoration.id
+                                                                            }
+                                                                            type="button"
+                                                                            size="sm"
+                                                                            className="type-numeral"
+                                                                            variant={
+                                                                                selectedCrownId ===
+                                                                                decoration.id
+                                                                                    ? 'default'
+                                                                                    : 'outline'
+                                                                            }
+                                                                            onClick={() =>
+                                                                                selectCrownDecoration(
+                                                                                    decoration.id,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                decoration.name
+                                                                            }
+                                                                            {decoration.additional_price >
+                                                                                0 &&
+                                                                                ` (+${formatRupiah(decoration.additional_price)})`}
+                                                                        </Button>
+                                                                    ),
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                        <InputError
+                                                            message={
+                                                                form.errors
+                                                                    .decoration_ids
                                                             }
                                                         />
                                                     </div>
@@ -2046,6 +2225,22 @@ export default function OrderCreate({
                                         <span className="font-medium tabular-nums">
                                             {formatRupiah(
                                                 pricing.filling_price,
+                                            )}
+                                        </span>
+                                    </div>
+                                )}
+                                {selectedDecorations.length > 0 && (
+                                    <div className="flex justify-between gap-2">
+                                        <span className="text-muted-foreground">
+                                            Hiasan (
+                                            {selectedDecorations
+                                                .map((d) => d.name)
+                                                .join(', ')}
+                                            )
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {formatRupiah(
+                                                pricing.decoration_price,
                                             )}
                                         </span>
                                     </div>

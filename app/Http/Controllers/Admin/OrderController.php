@@ -93,6 +93,7 @@ class OrderController extends Controller
             'size:id,name',
             'flavor:id,name',
             'filling:id,name',
+            'decorations' => fn ($query) => $query->orderBy('sort_order')->orderBy('decorations.id'),
             'payment',
             'statusHistories.changedBy:id,name',
         ]);
@@ -125,6 +126,7 @@ class OrderController extends Controller
                 'size_price_snapshot' => $order->size_price_snapshot,
                 'flavor_price_snapshot' => $order->flavor_price_snapshot,
                 'filling_price_snapshot' => $order->filling_price_snapshot,
+                'decoration_price_snapshot' => $order->decoration_price_snapshot,
                 'delivery_fee' => $order->delivery_fee,
                 'payment_fee' => $order->payment_fee,
                 'total_price' => $order->total_price,
@@ -137,6 +139,11 @@ class OrderController extends Controller
                 'size_name' => $order->size?->name,
                 'flavor_name' => $order->flavor?->name,
                 'filling_name' => $order->filling?->name,
+                'decorations' => $order->decorations->map(fn ($d): array => [
+                    'id' => $d->id,
+                    'name' => (string) ($d->getRelation('pivot')->getAttribute('name_snapshot') ?? $d->name),
+                    'price_snapshot' => (int) ($d->getRelation('pivot')->getAttribute('price_snapshot') ?? 0),
+                ])->values(),
                 'payment_type' => $order->payment?->payment_type,
                 'histories' => $order->statusHistories->map(fn (OrderStatusHistory $history): array => [
                     'id' => $history->id,

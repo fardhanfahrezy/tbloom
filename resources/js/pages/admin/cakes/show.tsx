@@ -39,6 +39,7 @@ type Props = {
         sizes: OptionRow[];
         flavors: OptionRow[];
         fillings: OptionRow[];
+        decorations: OptionRow[];
     };
 };
 
@@ -204,6 +205,10 @@ export default function AdminCakeShow({ cake }: Props) {
                             <OptionTable
                                 title="Isian (Fillings)"
                                 items={cake.fillings}
+                            />
+                            <OptionTable
+                                title="Hiasan (Decorations)"
+                                items={cake.decorations}
                             />
                         </div>
                     </div>

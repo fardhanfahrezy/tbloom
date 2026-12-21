@@ -25,6 +25,7 @@ class OrderQuoteService
      *         size_price: int,
      *         flavor_price: int,
      *         filling_price: int,
+     *         decoration_price: int,
      *         subtotal: int,
      *         delivery_fee: int,
      *         payment_fee: int,
@@ -64,6 +65,10 @@ class OrderQuoteService
             }
         }
 
+        $decorationIds = is_array($input['decoration_ids'] ?? null)
+            ? array_values(array_map('intval', $input['decoration_ids']))
+            : [];
+
         $pricing = $this->pricingService->calculate(
             $cake,
             isset($input['size_id']) ? (int) $input['size_id'] : null,
@@ -71,6 +76,7 @@ class OrderQuoteService
             isset($input['filling_id']) ? (int) $input['filling_id'] : null,
             $paymentMethod,
             $deliveryFee,
+            $decorationIds,
         );
 
         $earliest = $this->capacityService->earliestValidDate($cake);

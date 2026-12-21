@@ -55,6 +55,7 @@ type Props = {
         size_price_snapshot: number;
         flavor_price_snapshot: number;
         filling_price_snapshot: number;
+        decoration_price_snapshot: number;
         delivery_fee: number;
         payment_fee: number;
         total_price: number;
@@ -67,6 +68,11 @@ type Props = {
         size_name: string | null;
         flavor_name: string | null;
         filling_name: string | null;
+        decorations: {
+            id: number;
+            name: string;
+            price_snapshot: number;
+        }[];
         payment_type: string | null;
         histories: HistoryRow[];
     };
@@ -211,6 +217,14 @@ export default function AdminOrderShow({
                                         ]
                                             .filter(Boolean)
                                             .join(' • ') || '-'}
+                                        {order.decorations.length > 0 && (
+                                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                                                Hiasan:{' '}
+                                                {order.decorations
+                                                    .map((d) => d.name)
+                                                    .join(', ')}
+                                            </span>
+                                        )}
                                     </dd>
                                 </div>
                                 <div className="space-y-1">
@@ -481,7 +495,8 @@ export default function AdminOrderShow({
                                         {formatRupiah(
                                             order.size_price_snapshot +
                                                 order.flavor_price_snapshot +
-                                                order.filling_price_snapshot,
+                                                order.filling_price_snapshot +
+                                                order.decoration_price_snapshot,
                                         )}
                                     </span>
                                 </div>

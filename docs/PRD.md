@@ -77,7 +77,7 @@ Untuk menjaga kesederhanaan operasional usaha kue skala kecil, fitur-fitur berik
 4. **Tidak ada keranjang belanja multi-unit / pemesanan banyak unit kue dalam satu transaksi** (1 transaksi pemesanan katalog = 1 unit kue).
 5. **Tidak ada upload gambar referensi desain tambahan** pada form pemesanan katalog (upload foto hanya untuk foto yang akan dicetak/dipasang pada kue jika `allow_image_upload = true`).
 6. **Tidak ada pilihan jenis _cream_ atau tingkat kemanisan (_sweetness level_)**.
-7. **Tidak ada field input terpisah** untuk warna utama, warna kombinasi, jenis dekorasi, jenis topping, warna tulisan, jenis font, tambahan lilin, atau topper — seluruh permintaan tersebut cukup ditulis di dalam satu kolom **Catatan Khusus (`special_notes`)**.
+7. **Tidak ada field input terpisah** untuk warna utama, warna kombinasi, warna tulisan, jenis font, atau tambahan lilin — seluruh permintaan tersebut cukup ditulis di dalam satu kolom **Catatan Khusus (`special_notes`)**. _(Pengecualian resmi keputusan owner 2026-12-20: kategori statis **Hiasan** tersedia secara opsional dengan 4 item tetap — `Buah` [checkbox], `Mini Crown`, `Mid Crown`, `Big Crown` [option].)_
 8. **Tidak ada pembayaran Cash on Delivery (COD)** — kombinasi metode pembayaran `Cash` + metode penerimaan `Delivery` adalah tidak valid.
 
 ### 5.2 Fitur yang Ditangguhkan ke Fase Berikutnya (`[CONFIRMED - Future Development]`)

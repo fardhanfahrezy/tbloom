@@ -77,6 +77,7 @@ class CatalogController extends Controller
             'sizes' => fn ($query) => $query->orderBy('name'),
             'flavors' => fn ($query) => $query->orderBy('name'),
             'fillings' => fn ($query) => $query->orderBy('name'),
+            'decorations' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
         ]);
 
         $ordersCount = $cake->orders()->count();
@@ -121,6 +122,13 @@ class CatalogController extends Controller
                     'name' => $fl->name,
                     'is_active' => (bool) $fl->is_active,
                     'additional_price' => Cake::resolveOptionPrice($fl),
+                ])->values(),
+                'decorations' => $cake->decorations->map(fn ($d): array => [
+                    'id' => $d->id,
+                    'name' => $d->name,
+                    'input_type' => $d->input_type,
+                    'is_active' => (bool) $d->is_active,
+                    'additional_price' => Cake::resolveOptionPrice($d),
                 ])->values(),
             ],
         ]);

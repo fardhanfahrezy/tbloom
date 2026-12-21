@@ -251,3 +251,5 @@ erDiagram
     - `2026_11_18_000005_create_daily_visit_stats_table.php`: `daily_visit_stats` (pencatatan statistik kunjungan harian Owner).
 4. **Fase 3 — Transaksi Pesanan, Pembayaran Midtrans/Cash, & Riwayat Status (1 file migrasi):**
     - `2026_11_21_000001_create_orders_table.php`: tabel `orders` (menyimpan _snapshot_ harga & `capacity_released_at` untuk pengembalian kapasitas idempoten), `payments`, dan `order_status_histories`.
+5. **Kategori Statis Hiasan (`decorations`, 1 file migrasi):**
+    - `2026_12_20_000001_create_decorations_tables.php`: tabel `decorations` (4 baris statis: `buah` `[checkbox]`, `mini-crown`, `mid-crown`, `big-crown` `[option]`), `cake_decorations` (`additional_price` nullable), `order_decorations` (`name_snapshot`, `price_snapshot`), dan kolom `orders.decoration_price_snapshot`.

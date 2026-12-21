@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Cake;
 use App\Models\Category;
 use App\Models\DailyCapacity;
+use App\Models\Decoration;
 use App\Models\Filling;
 use App\Models\Flavor;
 use App\Models\Order;
@@ -291,4 +292,74 @@ it('uses master option default_price when cake option additional_price is null a
     // Per-cake override takes precedence over master default_price
     $cake->sizes()->updateExistingPivot($size->id, ['additional_price' => 95000]);
     expect(Cake::resolveOptionPrice($cake->fresh()->sizes()->first()))->toBe(95000);
+});
+
+test('static decorations are seeded, cannot be created or deleted, and only default_price and is_active can be updated', function () {
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+
+    $decorations = Decoration::query()->orderBy('sort_order')->get();
+    expect($decorations->pluck('slug')->all())->toBe(['buah', 'mini-crown', 'mid-crown', 'big-crown'])
+        ->and($decorations->where('slug', 'buah')->first()?->input_type)->toBe('checkbox')
+        ->and($decorations->where('input_type', 'option')->count())->toBe(3);
+
+    $buah = $decorations->firstWhere('slug', 'buah');
+
+    $this->get(route('admin.options.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/options/index')
+            ->has('decorations', 4)
+            ->where('decorations.0.slug', 'buah')
+            ->where('decorations.0.input_type', 'checkbox')
+        );
+
+    $this->post('/admin/options/decorations', [
+        'name' => 'Pita Emas',
+        'default_price' => 10000,
+    ])->assertNotFound();
+
+    $this->delete("/admin/options/decorations/{$buah->id}")
+        ->assertMethodNotAllowed();
+
+    $this->patch(route('admin.options.update', ['type' => 'decorations', 'id' => $buah->id]), [
+        'name' => 'Nama Diubah',
+        'default_price' => 15000,
+        'is_active' => false,
+    ])->assertRedirect();
+
+    $buah->refresh();
+    expect($buah->name)->toBe('Buah')
+        ->and($buah->default_price)->toBe(15000)
+        ->and($buah->is_active)->toBeFalse();
+});
+
+test('admin can attach decorations to a cake with default or overridden price', function () {
+    $admin = User::factory()->admin()->create();
+    $category = Category::factory()->create();
+    $buah = Decoration::query()->where('slug', 'buah')->firstOrFail();
+    $miniCrown = Decoration::query()->where('slug', 'mini-crown')->firstOrFail();
+    $buah->update(['default_price' => 15000]);
+    $miniCrown->update(['default_price' => 25000]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.cakes.store'), [
+            'category_id' => $category->id,
+            'name' => 'Crown Birthday Cake',
+            'base_price' => 200000,
+            'allow_image_upload' => false,
+            'production_days' => 2,
+            'minimum_order_days' => 2,
+            'is_active' => true,
+            'decorations' => [
+                ['id' => $buah->id, 'additional_price' => null],
+                ['id' => $miniCrown->id, 'additional_price' => 30000],
+            ],
+        ])
+        ->assertRedirect(route('admin.cakes.index'));
+
+    $cake = Cake::query()->where('name', 'Crown Birthday Cake')->with('decorations')->firstOrFail();
+    expect(Cake::resolveOptionPrice($cake->decorations->firstWhere('slug', 'buah')))->toBe(15000)
+        ->and(Cake::resolveOptionPrice($cake->decorations->firstWhere('slug', 'mini-crown')))->toBe(30000)
+        ->and($cake->startingPrice())->toBe(200000);
 });

@@ -11,6 +11,7 @@ import { CakeImage } from '@/components/cake-image-placeholder';
 import { PublicFooter, PublicHeader } from '@/components/public-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formatRupiah } from '@/lib/utils';
 import cakesRoutes from '@/routes/cakes';
 import catalog from '@/routes/catalog';
@@ -18,6 +19,14 @@ import catalog from '@/routes/catalog';
 type CakeOptionItem = {
     id: number;
     name: string;
+    additional_price: number;
+};
+
+type DecorationOptionItem = {
+    id: number;
+    name: string;
+    slug: string;
+    input_type: 'checkbox' | 'option';
     additional_price: number;
 };
 
@@ -40,6 +49,7 @@ type Props = {
         sizes: CakeOptionItem[];
         flavors: CakeOptionItem[];
         fillings: CakeOptionItem[];
+        decorations: DecorationOptionItem[];
     };
     earliestDateLabel?: string;
     whatsappUrl: string;
@@ -61,18 +71,37 @@ export default function CakeShow({
     const [selectedFillingId, setSelectedFillingId] = useState<number | null>(
         cake.fillings[0]?.id ?? null,
     );
+    const [selectedCheckboxIds, setSelectedCheckboxIds] = useState<number[]>(
+        [],
+    );
+    const [selectedCrownId, setSelectedCrownId] = useState<number | null>(null);
+
+    const checkboxDecorations = cake.decorations.filter(
+        (d) => d.input_type === 'checkbox',
+    );
+    const optionDecorations = cake.decorations.filter(
+        (d) => d.input_type === 'option',
+    );
+    const selectedDecorationIds = [
+        ...selectedCheckboxIds,
+        ...(selectedCrownId !== null ? [selectedCrownId] : []),
+    ];
 
     const selectedSize = cake.sizes.find((s) => s.id === selectedSizeId);
     const selectedFlavor = cake.flavors.find((f) => f.id === selectedFlavorId);
     const selectedFilling = cake.fillings.find(
         (fl) => fl.id === selectedFillingId,
     );
+    const decorationTotal = cake.decorations
+        .filter((d) => selectedDecorationIds.includes(d.id))
+        .reduce((sum, d) => sum + d.additional_price, 0);
 
     const estimatedTotal =
         cake.base_price +
         (selectedSize?.additional_price ?? 0) +
         (selectedFlavor?.additional_price ?? 0) +
-        (selectedFilling?.additional_price ?? 0);
+        (selectedFilling?.additional_price ?? 0) +
+        decorationTotal;
 
     return (
         <>
@@ -284,6 +313,121 @@ export default function CakeShow({
                                         </div>
                                     </div>
                                 )}
+
+                                {cake.decorations.length > 0 && (
+                                    <div className="space-y-3">
+                                        <h2 className="text-sm font-semibold">
+                                            Hiasan Kue (Opsional)
+                                        </h2>
+                                        {checkboxDecorations.length > 0 && (
+                                            <div className="flex flex-wrap gap-3">
+                                                {checkboxDecorations.map(
+                                                    (decoration) => {
+                                                        const checked =
+                                                            selectedCheckboxIds.includes(
+                                                                decoration.id,
+                                                            );
+
+                                                        return (
+                                                            <label
+                                                                key={
+                                                                    decoration.id
+                                                                }
+                                                                className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/40"
+                                                            >
+                                                                <Checkbox
+                                                                    checked={
+                                                                        checked
+                                                                    }
+                                                                    onCheckedChange={(
+                                                                        next,
+                                                                    ) =>
+                                                                        setSelectedCheckboxIds(
+                                                                            (
+                                                                                prev,
+                                                                            ) =>
+                                                                                next
+                                                                                    ? [
+                                                                                          ...prev,
+                                                                                          decoration.id,
+                                                                                      ]
+                                                                                    : prev.filter(
+                                                                                          (
+                                                                                              id,
+                                                                                          ) =>
+                                                                                              id !==
+                                                                                              decoration.id,
+                                                                                      ),
+                                                                        )
+                                                                    }
+                                                                />
+                                                                <span className="type-numeral">
+                                                                    {
+                                                                        decoration.name
+                                                                    }
+                                                                    {decoration.additional_price >
+                                                                        0 &&
+                                                                        ` (+${formatRupiah(decoration.additional_price)})`}
+                                                                </span>
+                                                            </label>
+                                                        );
+                                                    },
+                                                )}
+                                            </div>
+                                        )}
+                                        {optionDecorations.length > 0 && (
+                                            <div className="flex flex-wrap gap-2">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    aria-pressed={
+                                                        selectedCrownId === null
+                                                    }
+                                                    variant={
+                                                        selectedCrownId === null
+                                                            ? 'default'
+                                                            : 'outline'
+                                                    }
+                                                    onClick={() =>
+                                                        setSelectedCrownId(null)
+                                                    }
+                                                >
+                                                    Tanpa Mahkota
+                                                </Button>
+                                                {optionDecorations.map(
+                                                    (decoration) => (
+                                                        <Button
+                                                            key={decoration.id}
+                                                            type="button"
+                                                            size="sm"
+                                                            className="type-numeral"
+                                                            aria-pressed={
+                                                                selectedCrownId ===
+                                                                decoration.id
+                                                            }
+                                                            variant={
+                                                                selectedCrownId ===
+                                                                decoration.id
+                                                                    ? 'default'
+                                                                    : 'outline'
+                                                            }
+                                                            onClick={() =>
+                                                                setSelectedCrownId(
+                                                                    decoration.id,
+                                                                )
+                                                            }
+                                                        >
+                                                            {decoration.name}
+                                                            {decoration.additional_price >
+                                                                0 &&
+                                                                ` (+${formatRupiah(decoration.additional_price)})`}
+                                                        </Button>
+                                                    ),
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             <div className="mt-8 space-y-3 border-t border-border pt-6">
@@ -323,6 +467,13 @@ export default function CakeShow({
                                                             ? {
                                                                   filling_id:
                                                                       selectedFillingId,
+                                                              }
+                                                            : {}),
+                                                        ...(selectedDecorationIds.length >
+                                                        0
+                                                            ? {
+                                                                  decoration_ids:
+                                                                      selectedDecorationIds,
                                                               }
                                                             : {}),
                                                     },

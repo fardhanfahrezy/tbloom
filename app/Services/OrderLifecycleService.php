@@ -60,6 +60,11 @@ class OrderLifecycleService
         ): array {
             $this->capacityService->reserve($requiredDate);
 
+            $decorationIds = is_array($validated['decoration_ids'] ?? null)
+                ? array_values(array_unique(array_map('intval', $validated['decoration_ids'])))
+                : [];
+            $selectedDecorations = $this->pricingService->resolveDecorations($cake, $decorationIds);
+
             $pricing = $this->pricingService->calculate(
                 $cake,
                 isset($validated['size_id']) ? (int) $validated['size_id'] : null,
@@ -67,6 +72,7 @@ class OrderLifecycleService
                 isset($validated['filling_id']) ? (int) $validated['filling_id'] : null,
                 $paymentMethod,
                 $shipping['delivery_fee'],
+                $decorationIds,
             );
 
             $initialOrderStatus = $paymentMethod === PaymentMethod::Midtrans
@@ -105,12 +111,24 @@ class OrderLifecycleService
                 'size_price_snapshot' => $pricing['size_price'],
                 'flavor_price_snapshot' => $pricing['flavor_price'],
                 'filling_price_snapshot' => $pricing['filling_price'],
+                'decoration_price_snapshot' => $pricing['decoration_price'],
                 'delivery_fee' => $pricing['delivery_fee'],
                 'payment_fee' => $pricing['payment_fee'],
                 'total_price' => $pricing['total_price'],
                 'payment_status' => $initialPaymentStatus->value,
                 'order_status' => $initialOrderStatus->value,
             ]);
+
+            if ($selectedDecorations->isNotEmpty()) {
+                $order->decorations()->attach(
+                    $selectedDecorations->mapWithKeys(fn ($decoration): array => [
+                        $decoration->id => [
+                            'name_snapshot' => $decoration->name,
+                            'price_snapshot' => Cake::resolveOptionPrice($decoration),
+                        ],
+                    ])->all(),
+                );
+            }
 
             $payment = Payment::query()->create([
                 'order_id' => $order->id,
@@ -239,13 +257,19 @@ class OrderLifecycleService
             $parsed,
             $payload,
             &$shouldReleaseCapacity,
+            &$previousPaymentStatus,
+            &$previousOrderStatus,
             &$resolvedPaymentStatus,
             &$resolvedOrderStatus,
         ): void {
-            $previousOrderStatus = $order->order_status;
+            /** @var Order $lockedOrder */
+            $lockedOrder = Order::query()->with('payment')->lockForUpdate()->findOrFail($order->id);
+
+            $previousPaymentStatus = $lockedOrder->payment_status;
+            $previousOrderStatus = $lockedOrder->order_status;
 
             $orderStatus = $parsed['order_status'] ?? $previousOrderStatus;
-            $paymentStatus = $parsed['payment_status'] ?? $order->payment_status;
+            $paymentStatus = $parsed['payment_status'] ?? $previousPaymentStatus;
 
             // Guard against late or replayed webhooks regressing an order already accepted/in-production/completed/rejected.
             if (in_array($previousOrderStatus, [
@@ -259,24 +283,24 @@ class OrderLifecycleService
                 $orderStatus = $previousOrderStatus;
             }
 
-            if ($order->payment !== null) {
-                $order->payment->update([
-                    'midtrans_transaction_id' => $parsed['transaction_id'] ?? $order->payment->midtrans_transaction_id,
-                    'payment_type' => $parsed['payment_type'] ?? $order->payment->payment_type,
+            if ($lockedOrder->payment !== null) {
+                $lockedOrder->payment->update([
+                    'midtrans_transaction_id' => $parsed['transaction_id'] ?? $lockedOrder->payment->midtrans_transaction_id,
+                    'payment_type' => $parsed['payment_type'] ?? $lockedOrder->payment->payment_type,
                     'status' => $parsed['payment_record_status'],
                     'raw_response' => $payload,
-                    'paid_at' => $paymentStatus === PaymentStatus::Paid ? ($order->payment->paid_at ?? now()) : $order->payment->paid_at,
+                    'paid_at' => $paymentStatus === PaymentStatus::Paid ? ($lockedOrder->payment->paid_at ?? now()) : $lockedOrder->payment->paid_at,
                 ]);
             }
 
-            $order->update([
+            $lockedOrder->update([
                 'payment_status' => $paymentStatus->value,
                 'order_status' => $orderStatus->value,
             ]);
 
             if ($previousOrderStatus !== $orderStatus) {
                 OrderStatusHistory::query()->create([
-                    'order_id' => $order->id,
+                    'order_id' => $lockedOrder->id,
                     'changed_by_user_id' => null,
                     'from_status' => $previousOrderStatus->value,
                     'to_status' => $orderStatus->value,
@@ -291,6 +315,8 @@ class OrderLifecycleService
             $resolvedPaymentStatus = $paymentStatus;
             $resolvedOrderStatus = $orderStatus;
         });
+
+        $order->refresh();
 
         if ($shouldReleaseCapacity) {
             $this->capacityService->releaseForOrder($order);

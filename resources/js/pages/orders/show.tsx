@@ -60,6 +60,7 @@ type Props = {
         size_price_snapshot: number;
         flavor_price_snapshot: number;
         filling_price_snapshot: number;
+        decoration_price_snapshot: number;
         delivery_fee: number;
         payment_fee: number;
         total_price: number;
@@ -71,6 +72,11 @@ type Props = {
         size_name: string | null;
         flavor_name: string | null;
         filling_name: string | null;
+        decorations: {
+            id: number;
+            name: string;
+            price_snapshot: number;
+        }[];
         snap_token: string | null;
         histories: HistoryItem[];
     };
@@ -217,6 +223,14 @@ export default function OrderShow({ order, midtrans }: Props) {
                                                 .filter(Boolean)
                                                 .join(' • ')}
                                         </p>
+                                        {order.decorations.length > 0 && (
+                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                Hiasan:{' '}
+                                                {order.decorations
+                                                    .map((d) => d.name)
+                                                    .join(', ')}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
 
@@ -377,6 +391,18 @@ export default function OrderShow({ order, midtrans }: Props) {
                                         <span className="tabular-nums">
                                             {formatRupiah(
                                                 order.filling_price_snapshot,
+                                            )}
+                                        </span>
+                                    </div>
+                                )}
+                                {order.decoration_price_snapshot > 0 && (
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">
+                                            Tambahan Hiasan
+                                        </span>
+                                        <span className="tabular-nums">
+                                            {formatRupiah(
+                                                order.decoration_price_snapshot,
                                             )}
                                         </span>
                                     </div>

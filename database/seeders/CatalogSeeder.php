@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Cake;
 use App\Models\Category;
+use App\Models\Decoration;
 use App\Models\Filling;
 use App\Models\Flavor;
 use App\Models\PickupDeliveryTimeSlot;
@@ -133,6 +134,26 @@ class CatalogSeeder extends Seeder
             $fillingModels[$name] = Filling::query()->firstOrCreate(
                 ['name' => $name],
                 ['is_active' => true],
+            );
+        }
+
+        $decorations = [
+            ['slug' => 'buah', 'name' => 'Buah', 'input_type' => 'checkbox', 'default_price' => 0, 'sort_order' => 1],
+            ['slug' => 'mini-crown', 'name' => 'Mini Crown', 'input_type' => 'option', 'default_price' => 0, 'sort_order' => 2],
+            ['slug' => 'mid-crown', 'name' => 'Mid Crown', 'input_type' => 'option', 'default_price' => 0, 'sort_order' => 3],
+            ['slug' => 'big-crown', 'name' => 'Big Crown', 'input_type' => 'option', 'default_price' => 0, 'sort_order' => 4],
+        ];
+
+        foreach ($decorations as $decoration) {
+            Decoration::query()->firstOrCreate(
+                ['slug' => $decoration['slug']],
+                [
+                    'name' => $decoration['name'],
+                    'input_type' => $decoration['input_type'],
+                    'default_price' => $decoration['default_price'],
+                    'sort_order' => $decoration['sort_order'],
+                    'is_active' => true,
+                ],
             );
         }
 

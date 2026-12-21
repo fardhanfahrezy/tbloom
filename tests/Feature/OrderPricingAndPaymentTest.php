@@ -5,6 +5,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Cake;
 use App\Models\Category;
 use App\Models\DailyCapacity;
+use App\Models\Decoration;
 use App\Models\Filling;
 use App\Models\Flavor;
 use App\Models\Order;
@@ -170,6 +171,19 @@ test('midtrans webhook verifies signature settles payment updates owner revenue 
         'signature_key' => 'invalid-sig',
         'transaction_status' => 'settlement',
     ])->assertForbidden();
+
+    // Mismatched gross_amount rejected even with matching signature
+    $tamperedAmount = (string) ($order->total_price - 10000);
+    $tamperedSig = hash('sha512', $order->order_number.'200'.$tamperedAmount.$serverKey);
+    $this->postJson(route('webhooks.midtrans'), [
+        'order_id' => $order->order_number,
+        'status_code' => '200',
+        'gross_amount' => $tamperedAmount,
+        'signature_key' => $tamperedSig,
+        'transaction_status' => 'settlement',
+    ])->assertUnprocessable();
+
+    expect($order->fresh()->payment_status)->toBe(PaymentStatus::Pending);
 
     // Valid settlement signature
     $settlementSig = hash('sha512', $order->order_number.'200'.(string) $order->total_price.$serverKey);
@@ -434,4 +448,102 @@ test('cupcake box order works without cake_message and consumes 1 unit of daily 
         ->firstOrFail();
 
     expect($capacity->used_capacity)->toBe(1);
+});
+
+test('order preview and checkout calculate and snapshot selected decorations correctly', function () {
+    $customer = User::factory()->create();
+    $cake = Cake::factory()->create(['base_price' => 200000, 'minimum_order_days' => 1, 'is_active' => true]);
+    $buah = Decoration::query()->where('slug', 'buah')->firstOrFail();
+    $miniCrown = Decoration::query()->where('slug', 'mini-crown')->firstOrFail();
+    $buah->update(['default_price' => 15000, 'is_active' => true]);
+    $miniCrown->update(['default_price' => 25000, 'is_active' => true]);
+
+    $cake->decorations()->attach($buah->id, ['additional_price' => null]);
+    $cake->decorations()->attach($miniCrown->id, ['additional_price' => 30000]);
+
+    $slot = PickupDeliveryTimeSlot::factory()->create(['label' => '10:00 - 12:00']);
+    $requiredDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+    $this->actingAs($customer)
+        ->postJson(route('orders.preview'), [
+            'cake_id' => $cake->id,
+            'required_date' => $requiredDate,
+            'decoration_ids' => [$buah->id, $miniCrown->id],
+            'fulfillment_method' => 'pickup',
+            'payment_method' => 'cash',
+        ])
+        ->assertOk()
+        ->assertJsonPath('pricing.decoration_price', 45000)
+        ->assertJsonPath('pricing.total_price', 245000);
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'decoration_ids' => [$buah->id, $miniCrown->id],
+        'required_date' => $requiredDate,
+        'recipient_name' => 'Nadia',
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'cash',
+    ])->assertRedirect();
+
+    $order = Order::query()->with('decorations')->latest('id')->firstOrFail();
+    expect($order->decoration_price_snapshot)->toBe(45000)
+        ->and($order->total_price)->toBe(245000)
+        ->and($order->decorations)->toHaveCount(2)
+        ->and($order->decorations->firstWhere('slug', 'buah')?->pivot->name_snapshot)->toBe('Buah')
+        ->and($order->decorations->firstWhere('slug', 'buah')?->pivot->price_snapshot)->toBe(15000)
+        ->and($order->decorations->firstWhere('slug', 'mini-crown')?->pivot->price_snapshot)->toBe(30000);
+
+    // Changing default price after order placement must not alter existing order snapshot
+    $buah->update(['default_price' => 50000]);
+    expect($order->fresh()->decorations->firstWhere('slug', 'buah')?->pivot->price_snapshot)->toBe(15000);
+});
+
+test('order rejects multiple crown options, inactive decorations, and unattached decorations', function () {
+    $customer = User::factory()->create();
+    $cake = Cake::factory()->create(['base_price' => 200000, 'minimum_order_days' => 1, 'is_active' => true]);
+    $buah = Decoration::query()->where('slug', 'buah')->firstOrFail();
+    $miniCrown = Decoration::query()->where('slug', 'mini-crown')->firstOrFail();
+    $bigCrown = Decoration::query()->where('slug', 'big-crown')->firstOrFail();
+    $midCrown = Decoration::query()->where('slug', 'mid-crown')->firstOrFail();
+
+    $buah->update(['is_active' => false]);
+    $cake->decorations()->attach([
+        $buah->id => ['additional_price' => null],
+        $miniCrown->id => ['additional_price' => null],
+        $bigCrown->id => ['additional_price' => null],
+    ]);
+
+    $slot = PickupDeliveryTimeSlot::factory()->create(['label' => '13:00 - 15:00']);
+    $requiredDate = now('Asia/Jakarta')->addDays(2)->toDateString();
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'decoration_ids' => [$miniCrown->id, $bigCrown->id],
+        'required_date' => $requiredDate,
+        'recipient_name' => 'Rina',
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'cash',
+    ])->assertSessionHasErrors('decoration_ids');
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'decoration_ids' => [$buah->id],
+        'required_date' => $requiredDate,
+        'recipient_name' => 'Rina',
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'cash',
+    ])->assertSessionHasErrors('decoration_ids');
+
+    $this->actingAs($customer)->post(route('orders.store'), [
+        'cake_id' => $cake->id,
+        'decoration_ids' => [$midCrown->id],
+        'required_date' => $requiredDate,
+        'recipient_name' => 'Rina',
+        'fulfillment_method' => 'pickup',
+        'delivery_time' => $slot->label,
+        'payment_method' => 'cash',
+    ])->assertSessionHasErrors('decoration_ids');
 });

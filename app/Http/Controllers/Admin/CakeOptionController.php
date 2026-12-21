@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Decoration;
 use App\Models\Filling;
 use App\Models\Flavor;
 use App\Models\Size;
@@ -20,11 +21,14 @@ class CakeOptionController extends Controller
             'sizes' => Size::query()->orderBy('name')->get(),
             'flavors' => Flavor::query()->orderBy('name')->get(),
             'fillings' => Filling::query()->orderBy('name')->get(),
+            'decorations' => Decoration::query()->orderBy('sort_order')->orderBy('id')->get(),
         ]);
     }
 
     public function store(Request $request, string $type): RedirectResponse
     {
+        abort_if($type === 'decorations', 404);
+
         $modelClass = $this->resolveModelClass($type);
 
         $validated = $request->validate([
@@ -48,6 +52,20 @@ class CakeOptionController extends Controller
     {
         $model = $this->resolveModelClass($type)::query()->findOrFail($id);
 
+        if ($type === 'decorations') {
+            $validated = $request->validate([
+                'default_price' => ['required', 'integer', 'min:0'],
+                'is_active' => ['required', 'boolean'],
+            ]);
+
+            $model->update([
+                'default_price' => (int) $validated['default_price'],
+                'is_active' => (bool) $validated['is_active'],
+            ]);
+
+            return back()->with('success', 'Opsi hiasan berhasil diperbarui.');
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'default_price' => ['sometimes', 'integer', 'min:0'],
@@ -63,6 +81,8 @@ class CakeOptionController extends Controller
 
     public function destroy(string $type, int $id): RedirectResponse
     {
+        abort_if($type === 'decorations', 404);
+
         $model = $this->resolveModelClass($type)::query()->findOrFail($id);
         $model->delete();
 
@@ -78,6 +98,7 @@ class CakeOptionController extends Controller
             'sizes' => Size::class,
             'flavors' => Flavor::class,
             'fillings' => Filling::class,
+            'decorations' => Decoration::class,
             default => abort(404),
         };
     }

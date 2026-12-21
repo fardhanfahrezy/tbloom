@@ -22,7 +22,9 @@ Route::get('/', [CatalogController::class, 'landing'])->name('home');
 Route::get('/katalog', [CatalogController::class, 'index'])->name('catalog.index');
 Route::get('/cakes/{cake:slug}', [CatalogController::class, 'show'])->name('cakes.show');
 
-Route::post('/webhooks/midtrans', MidtransWebhookController::class)->name('webhooks.midtrans');
+Route::post('/webhooks/midtrans', MidtransWebhookController::class)
+    ->middleware('throttle:60,1')
+    ->name('webhooks.midtrans');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('verify-whatsapp', [WhatsAppVerificationController::class, 'notice'])
@@ -100,7 +102,7 @@ Route::middleware(['auth', 'role:admin'])
             ->whereIn('type', ['sizes', 'flavors', 'fillings'])
             ->name('options.store');
         Route::patch('options/{type}/{id}', [CakeOptionController::class, 'update'])
-            ->whereIn('type', ['sizes', 'flavors', 'fillings'])
+            ->whereIn('type', ['sizes', 'flavors', 'fillings', 'decorations'])
             ->name('options.update');
         Route::delete('options/{type}/{id}', [CakeOptionController::class, 'destroy'])
             ->whereIn('type', ['sizes', 'flavors', 'fillings'])

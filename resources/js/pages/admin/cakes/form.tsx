@@ -34,6 +34,7 @@ type CakeData = {
     sizes: SelectedOption[];
     flavors: SelectedOption[];
     fillings: SelectedOption[];
+    decorations: SelectedOption[];
 };
 
 type Props = {
@@ -42,6 +43,7 @@ type Props = {
     availableSizes: MasterOption[];
     availableFlavors: MasterOption[];
     availableFillings: MasterOption[];
+    availableDecorations: MasterOption[];
 };
 
 const formatRupiah = (amount: number): string =>
@@ -176,6 +178,7 @@ export default function AdminCakeForm({
     availableSizes,
     availableFlavors,
     availableFillings,
+    availableDecorations,
 }: Props) {
     const isEditing = cake !== null;
 
@@ -193,6 +196,7 @@ export default function AdminCakeForm({
         sizes: SelectedOption[];
         flavors: SelectedOption[];
         fillings: SelectedOption[];
+        decorations: SelectedOption[];
     }>({
         _method: isEditing ? 'patch' : undefined,
         category_id: cake
@@ -209,6 +213,7 @@ export default function AdminCakeForm({
         sizes: cake?.sizes ?? [],
         flavors: cake?.flavors ?? [],
         fillings: cake?.fillings ?? [],
+        decorations: cake?.decorations ?? [],
     });
 
     const minSelectedOptionPrice = (
@@ -506,13 +511,13 @@ export default function AdminCakeForm({
                                 3. Variasi Opsi &amp; Override Harga
                             </h2>
                             <p className="text-sm text-muted-foreground">
-                                Pilih ukuran, rasa, dan isian yang tersedia
-                                untuk kue ini. Kosongkan kolom harga jika
-                                mengikuti harga default dari menu Opsi Kue.
+                                Pilih ukuran, rasa, isian, dan hiasan yang
+                                tersedia untuk kue ini. Kosongkan kolom harga
+                                jika mengikuti harga default dari menu Opsi Kue.
                             </p>
                         </div>
 
-                        <div className="grid gap-4 lg:grid-cols-3">
+                        <div className="grid gap-4 lg:grid-cols-2">
                             <OptionPivotChecklist
                                 title="Ukuran (Sizes)"
                                 available={availableSizes}
@@ -533,6 +538,14 @@ export default function AdminCakeForm({
                                 selected={form.data.fillings}
                                 onChange={(next) =>
                                     form.setData('fillings', next)
+                                }
+                            />
+                            <OptionPivotChecklist
+                                title="Hiasan (Decorations)"
+                                available={availableDecorations}
+                                selected={form.data.decorations}
+                                onChange={(next) =>
+                                    form.setData('decorations', next)
                                 }
                             />
                         </div>

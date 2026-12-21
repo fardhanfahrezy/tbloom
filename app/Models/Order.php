@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $size_price_snapshot
  * @property int $flavor_price_snapshot
  * @property int $filling_price_snapshot
+ * @property int $decoration_price_snapshot
  * @property int $delivery_fee
  * @property int $payment_fee
  * @property int $total_price
@@ -78,6 +80,7 @@ use Illuminate\Support\Facades\Storage;
     'size_price_snapshot',
     'flavor_price_snapshot',
     'filling_price_snapshot',
+    'decoration_price_snapshot',
     'delivery_fee',
     'payment_fee',
     'total_price',
@@ -104,6 +107,7 @@ class Order extends Model
             'size_price_snapshot' => 'integer',
             'flavor_price_snapshot' => 'integer',
             'filling_price_snapshot' => 'integer',
+            'decoration_price_snapshot' => 'integer',
             'delivery_latitude' => 'float',
             'delivery_longitude' => 'float',
             'delivery_distance_km' => 'float',
@@ -166,6 +170,16 @@ class Order extends Model
     public function filling(): BelongsTo
     {
         return $this->belongsTo(Filling::class);
+    }
+
+    /**
+     * @return BelongsToMany<Decoration, $this>
+     */
+    public function decorations(): BelongsToMany
+    {
+        return $this->belongsToMany(Decoration::class, 'order_decorations')
+            ->withPivot(['name_snapshot', 'price_snapshot'])
+            ->withTimestamps();
     }
 
     /**

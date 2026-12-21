@@ -79,9 +79,20 @@ class OrderController extends Controller
             'sizes' => fn ($query) => $query->where('is_active', true)->orderBy('name'),
             'flavors' => fn ($query) => $query->where('is_active', true)->orderBy('name'),
             'fillings' => fn ($query) => $query->where('is_active', true)->orderBy('name'),
+            'decorations' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('id'),
         ]);
 
         abort_unless($cake->is_active && ($cake->category->is_active ?? false), 404);
+
+        $rawDecorationIds = $request->input('decoration_ids', []);
+        $requestedDecorationIds = is_array($rawDecorationIds)
+            ? array_values(array_unique(array_filter(array_map('intval', $rawDecorationIds), fn (int $id): bool => $id > 0)))
+            : [];
+        $validDecorationIds = $cake->decorations
+            ->whereIn('id', $requestedDecorationIds)
+            ->pluck('id')
+            ->values()
+            ->all();
 
         $earliestDate = $this->capacityService->earliestValidDate($cake);
         $timeSlots = PickupDeliveryTimeSlot::query()
@@ -114,11 +125,19 @@ class OrderController extends Controller
                     'name' => $fl->name,
                     'additional_price' => Cake::resolveOptionPrice($fl),
                 ])->values(),
+                'decorations' => $cake->decorations->map(fn ($d): array => [
+                    'id' => $d->id,
+                    'name' => $d->name,
+                    'slug' => $d->slug,
+                    'input_type' => $d->input_type,
+                    'additional_price' => Cake::resolveOptionPrice($d),
+                ])->values(),
             ],
             'initialSelection' => [
                 'size_id' => $request->integer('size_id') ?: ($cake->sizes->first()->id ?? null),
                 'flavor_id' => $request->integer('flavor_id') ?: ($cake->flavors->first()->id ?? null),
                 'filling_id' => $request->integer('filling_id') ?: ($cake->fillings->first()->id ?? null),
+                'decoration_ids' => $validDecorationIds,
             ],
             'timeSlots' => $timeSlots,
             'earliestDate' => $earliestDate->format('Y-m-d'),
@@ -142,6 +161,8 @@ class OrderController extends Controller
             'size_id' => ['nullable', 'integer'],
             'flavor_id' => ['nullable', 'integer'],
             'filling_id' => ['nullable', 'integer'],
+            'decoration_ids' => ['nullable', 'array'],
+            'decoration_ids.*' => ['integer'],
             'fulfillment_method' => ['nullable', Rule::enum(FulfillmentMethod::class)],
             'delivery_latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'delivery_longitude' => ['nullable', 'numeric', 'between:-180,180'],
@@ -193,6 +214,7 @@ class OrderController extends Controller
             'size:id,name',
             'flavor:id,name',
             'filling:id,name',
+            'decorations' => fn ($query) => $query->orderBy('sort_order')->orderBy('decorations.id'),
             'payment',
             'statusHistories.changedBy:id,name',
         ]);
@@ -223,6 +245,7 @@ class OrderController extends Controller
                 'size_price_snapshot' => $order->size_price_snapshot,
                 'flavor_price_snapshot' => $order->flavor_price_snapshot,
                 'filling_price_snapshot' => $order->filling_price_snapshot,
+                'decoration_price_snapshot' => $order->decoration_price_snapshot,
                 'delivery_fee' => $order->delivery_fee,
                 'payment_fee' => $order->payment_fee,
                 'total_price' => $order->total_price,
@@ -234,6 +257,11 @@ class OrderController extends Controller
                 'size_name' => $order->size?->name,
                 'flavor_name' => $order->flavor?->name,
                 'filling_name' => $order->filling?->name,
+                'decorations' => $order->decorations->map(fn ($d): array => [
+                    'id' => $d->id,
+                    'name' => (string) ($d->getRelation('pivot')->getAttribute('name_snapshot') ?? $d->name),
+                    'price_snapshot' => (int) ($d->getRelation('pivot')->getAttribute('price_snapshot') ?? 0),
+                ])->values(),
                 'snap_token' => $order->payment?->snap_token,
                 'histories' => $order->statusHistories->map(fn (OrderStatusHistory $history): array => [
                     'id' => $history->id,
