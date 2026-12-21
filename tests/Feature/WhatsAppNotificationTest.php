@@ -302,6 +302,12 @@ test('fonnte webhook verifies secret, updates delivery status idempotently, and 
         'status' => 'delivered',
     ], ['X-Fonnte-Secret' => 'wrong-secret'])->assertForbidden();
 
+    // Secret passed solely via query string is rejected
+    $this->postJson(route('api.webhooks.fonnte.status', ['secret' => 'fonnte-secret-xyz']), [
+        'id' => 'fn-999',
+        'status' => 'delivered',
+    ])->assertForbidden();
+
     // Valid secret updates outbox
     $this->postJson(route('api.webhooks.fonnte.status'), [
         'id' => 'fn-999',

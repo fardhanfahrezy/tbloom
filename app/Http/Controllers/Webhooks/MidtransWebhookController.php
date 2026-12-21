@@ -34,6 +34,10 @@ class MidtransWebhookController extends Controller
             return response()->json(['message' => 'Pesanan tidak ditemukan.'], 404);
         }
 
+        if (! is_numeric($grossAmount) || (int) round((float) $grossAmount) !== (int) $order->total_price) {
+            return response()->json(['message' => 'Nominal pembayaran tidak sesuai.'], 422);
+        }
+
         $this->lifecycleService->applyPaymentOutcome($order, (array) $request->all());
 
         return response()->json(['message' => 'OK']);

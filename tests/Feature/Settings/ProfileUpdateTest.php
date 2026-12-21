@@ -124,3 +124,29 @@ test('correct password must be provided to delete account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('last active owner cannot delete their own account', function () {
+    $owner = User::factory()->owner()->create();
+
+    $response = $this
+        ->actingAs($owner)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ]);
+
+    $response
+        ->assertSessionHasErrors('password')
+        ->assertRedirect(route('profile.edit'));
+
+    expect($owner->fresh())->not->toBeNull();
+
+    $secondOwner = User::factory()->owner()->create();
+    $this->actingAs($secondOwner)
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ])
+        ->assertRedirect(route('home'));
+
+    expect($secondOwner->fresh())->toBeNull();
+});

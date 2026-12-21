@@ -116,6 +116,6 @@ class FonnteWebhookController extends Controller
             return trim($authHeader);
         }
 
-        return trim((string) ($request->input('secret') ?? $request->input('token') ?? ''));
+        return trim((string) ($request->post('secret') ?? $request->post('token') ?? ''));
     }
 }
